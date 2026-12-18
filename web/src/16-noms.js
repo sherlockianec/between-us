@@ -4,6 +4,8 @@
 // Формулы описаны в docs/formulas.md; формулировки дружелюбные, без оценок характера.
 
 const PER = (a, b) => (b ? a / b : 0);
+const NOM_RIT = Object.fromEntries([['thanks', 'спасибо'], ['sorry', 'прости'], ['morning', 'доброе утро'], ['night', 'спокойной ночи']]
+  .map(([k, r]) => [k, new RegExp(`${NL}(?:${RITUALS[r]})${NR}`, 'iu')]));
 const NOMS = [
   ['chatterbox', 'Голос чата', 'больше всех сообщений', p => p.msgs, v => fmt(v) + ' сообщ.'],
   ['wordsmith', 'Мастер слова', 'больше всех слов', p => p.words, v => fmt(v) + ' слов'],
@@ -64,10 +66,12 @@ function nominations(parsed, R, social, hidden = []) {
     if (tx.length >= 6 && /\p{Lu}/u.test(tx) && tx === tx.toUpperCase() && /\p{L}{3}/u.test(tx)) x.caps.inc(s);
     x.excl.inc(s, count(tx, /!/g)); x.dots.inc(s, count(tx, /\.\.\.|…/g)); x.brk.inc(s, count(tx, SMILE_BRACKET_RE));
     if (MEMORY_RE.test(tx)) x.mem.inc(s);
-    if (/(?<![а-яё])(спасибо|спасиб|благодарю|спс|thanks?)(?![а-яё])/iu.test(tx)) x.thanks.inc(s);
-    if (/(?<![а-яё])(прости|извини|извиняюсь|сорри|sorry)/iu.test(tx)) x.sorry.inc(s);
-    if (/(?<![а-яё])(доброе утро|доброго утра|утречко)/iu.test(tx)) x.morning.inc(s);
-    if (/(?<![а-яё])(спокойной ночи|споки|сладких снов|добрых снов)/iu.test(tx)) x.night.inc(s);
+    // «спасибо», «прости», «доброе утро», «спокойной ночи» — на всех языках словаря ритуалов
+    const lowTx = norm(tx);
+    if (NOM_RIT.thanks.test(lowTx)) x.thanks.inc(s);
+    if (NOM_RIT.sorry.test(lowTx)) x.sorry.inc(s);
+    if (NOM_RIT.morning.test(lowTx)) x.morning.inc(s);
+    if (NOM_RIT.night.test(lowTx)) x.night.inc(s);
     if (m.edited) x.edited.inc(s);
     if (!vocab.has(s)) vocab.set(s, new Set()); const vs = vocab.get(s); for (const w of m.toks) if (vs.size < 200000) vs.add(w);
     if (!months.has(s)) months.set(s, new Set()); months.get(s).add(monthKey(m.day));

@@ -10,16 +10,21 @@ const NICKNAMES = words(`бро братан братишк брат брате�
   легенд красотк красавиц красавчик душнил босс шеф дед дедул пупс пупсик котик кот котёнок котенок зай зайк зайчик
   солнц солнышк малыш малышк родн родненьк дорог дорогуш милаш милашк лапочк лапуш чувак чувих старик старушк
   гений умничк умница зверюг тигр звезд звездочк булочк пирожок кис кисуль`);
-const NICK_RE = new RegExp(`(?<![а-яёa-z])(${NICKNAMES.map(reEsc).join('|')})[а-яё]{0,4}(?![а-яёa-z])`, 'giu');
-const SUPPORT_RE = /(?<![а-яё])(держись|ты справишься|у тебя (всё|все) получится|я с тобой|я рядом|я горжусь тобой|горжусь тобой|ты молодец|ты лучш(ая|ий)|обнимаю|обнял[аи]?|не переживай|не расстраивайся|всё будет хорошо|все будет хорошо|верю в тебя|если что[- ]пиши|могу чем[- ]то помочь|чем помочь|выздоравливай|поправляйся|сочувствую)/iu;
-const PLAN_PROPOSE_RE = /(?<![а-яё])(давай (встретимся|увидимся|сходим|погуляем|созвонимся|в )|го (гулять|в |на |встретимся|завтра|сегодня)|пойд[её]м (в|на|гулять)|может (встретимся|увидимся|сходим)|когда (встретимся|увидимся)|встретимся|увидимся (в|на|завтра|сегодня|в выходные))/iu;
-const PLAN_DONE_RE = /(?<![а-яё])(было (круто|классно|здорово|весело|кайфово|офигенно)|спасибо за (вечер|встречу|прогулку|компанию|день)|классно посидели|хорошо посидели|отлично погуляли|рад(а)? был(а)? (видеть|встрече))/iu;
-const MEMORY_RE = /(?<![а-яё])(а помнишь|помнишь,? как|помнишь,? когда|помнишь тот|помнишь ту|вспомнил[аи]?,? как|как тогда)/iu;
-const ADVICE_RE = /(?<![а-яё])(советую|посоветуй|попробуй|рекомендую|лучше (возьми|сделай|напиши|не)|на твоём месте|на твоем месте|как думаешь,? (стоит|лучше))/iu;
-const NEWS_RE = /(?<![а-яё])(прикинь|представляешь|короче,? (сегодня|вчера)|слушай,? (сегодня|вчера)|новость|у меня новости|ты не поверишь)/iu;
+// Обращения на других языках: целое слово (окончания не угадываем, чтобы «bro» не превращался в «broken»).
+const NICKNAMES_INTL = words(`bro bruh brother dude buddy bestie babe sister girlie legend digga dicker bruder kumpel schatz
+  fratello frate amico amica tesoro bello bella do'stim dostim do'stginam jo'ra jora jo'rajon oshna og'ayni ogayni
+  akajon opajon ukajon jigar jigarim jonim azizim дўстим дўстгинам жўра жўражон ошна оғайни акажон опажон укажон
+  жигар жигарим жоним азизим amigo amiga hermano hermana tío mec frérot kanka kanki abla kardeş`);
+const NICK_RE = new RegExp(apos(`${NL}(?:(${NICKNAMES.map(reEsc).join('|')})[а-яё]{0,4}|(${NICKNAMES_INTL.map(reEsc).join('|')})(?:s|z|ie|jon|im|ginam|чик)?)${NR}`), 'giu');
+const SUPPORT_RE = new RegExp(apos(NL + String.raw`(держись|ты справишься|у тебя (всё|все) получится|я с тобой|я рядом|я горжусь тобой|горжусь тобой|ты молодец|ты лучш(ая|ий)|обнимаю|обнял[аи]?|не переживай|не расстраивайся|всё будет хорошо|все будет хорошо|верю в тебя|если что[- ]пиши|могу чем[- ]то помочь|чем помочь|выздоравливай|поправляйся|сочувствую|you got this|you can do it|i'm here for you|i'm with you|proud of you|don't worry|everything will be (?:ok|okay|fine|alright)|hang in there|get well soon|feel better soon|du schaffst das|ich bin für dich da|ich bin stolz auf dich|mach dir keine sorgen|alles wird gut|gute besserung|ce la farai|ce la fai|sono qui per te|sono con te|sono fier[oa] di te|non preoccuparti|andrà tutto bene|guarisci presto|uddalaysan|uddalaysiz|xavotir olma|tashvishlanma|hammasi yaxshi bo'ladi|men yoningdaman|men sen bilanman|faxrlanaman|tuzalib ket|уддалайсан|уддалайсиз|хавотир олма|ташвишланма|ҳаммаси яхши бўлади|ёнингдаман|фахрланаман|тузалиб кет|todo va a estar bien|no te preocupes|ánimo|ne t'inquiète pas|ça va aller|geçmiş olsun|merak etme)`), 'iu');
+const PLAN_PROPOSE_RE = new RegExp(apos(NL + String.raw`(давай (встретимся|увидимся|сходим|погуляем|созвонимся|в )|го (гулять|в |на |встретимся|завтра|сегодня)|пойд[её]м (в|на|гулять)|может (встретимся|увидимся|сходим)|когда (встретимся|увидимся)|встретимся|увидимся (в|на|завтра|сегодня|в выходные)|let's meet|wanna (?:meet|hang out|grab)|let's (?:go|hang out|grab|get)|when can we meet|see you (?:tomorrow|tonight|soon|on)|treffen wir uns|lass uns (?:treffen|was machen|rausgehen)|wollen wir (?:uns treffen|was)|sehen wir uns|ci vediamo|vediamoci|usciamo|ci sentiamo|uchrashamiz|uchrashaylik|ko'rishamiz|chiqamizmi|boramizmi|учрашамиз|учрашайлик|кўришамиз|чиқамизми|борамизми|nos vemos|quedamos|on se voit|görüşelim|buluşalım)`), 'iu');
+const PLAN_DONE_RE = new RegExp(apos(NL + String.raw`(было (круто|классно|здорово|весело|кайфово|офигенно)|спасибо за (вечер|встречу|прогулку|компанию|день)|классно посидели|хорошо посидели|отлично погуляли|рад(а)? был(а)? (видеть|встрече)|it was (?:great|fun|amazing|nice|lovely|awesome)|thanks for (?:tonight|today|the evening|coming)|had a great time|good to see you|es war (?:schön|toll|super|lustig)|danke für (?:den abend|heute)|schön dich (?:zu sehen|gesehen zu haben)|è stato (?:bello|fantastico|divertente)|grazie per (?:la serata|oggi)|bello vederti|zo'r bo'ldi|yaxshi o'tirdik|ko'rganimdan xursandman|зўр бўлди|яхши ўтирдик|кўрганимдан хурсандман|lo pasamos genial|c'était (?:super|génial)|çok güzeldi)`), 'iu');
+const MEMORY_RE = new RegExp(apos(NL + String.raw`(а помнишь|помнишь,? как|помнишь,? когда|помнишь тот|помнишь ту|вспомнил[аи]?,? как|как тогда|remember when|do you remember|remember that time|weißt du noch|erinnerst du dich|ti ricordi|ricordi quando|esingdami|eslaysanmi|esingdan chiqmaydi|эсингдами|эслайсанми|te acuerdas|tu te souviens|hatırlıyor musun)`), 'iu');
+const ADVICE_RE = new RegExp(apos(NL + String.raw`(советую|посоветуй|попробуй|рекомендую|лучше (возьми|сделай|напиши|не)|на твоём месте|на твоем месте|как думаешь,? (стоит|лучше)|i recommend|you should|if i were you|what do you think i should|ich empfehle|du solltest|probier mal|an deiner stelle|ti consiglio|dovresti|prova a|al posto tuo|maslahat ber|maslahat beraman|tavsiya qilaman|sinab ko'r|маслаҳат бер|тавсия қиламан|синаб кўр|te recomiendo|deberías|je te conseille|tavsiye ederim)`), 'iu');
+const NEWS_RE = new RegExp(apos(NL + String.raw`(прикинь|представляешь|короче,? (сегодня|вчера)|слушай,? (сегодня|вчера)|новость|у меня новости|ты не поверишь|guess what|you won't believe|i have news|big news|did you hear|rate mal|stell dir vor|du wirst es nicht glauben|indovina|non ci crederai|ho una notizia|bilasanmi|bilasizmi|yangilik bor|ishonmaysan|биласанми|биласизми|янгилик бор|ишонмайсан|adivina|tu sais quoi|biliyor musun)`), 'iu');
 
-const CARE_RE = /(?<![а-яё])(поел[аи]?\?|ты поел|покушал[аи]?|оденься теплее|одевайся теплее|как здоровье|как самочувствие|как себя чувствуешь|позвони (мне|маме|папе)|не болей|береги себя|ты дома\?|дошл[аи]\?|доехал[аи]?\?|напиши,? как (доедешь|дойдешь|дойдёшь))/iu;
-const GREET_RE = /(?<![а-яё])(с днём рождения|с днем рождения|с др\b|с праздником|с новым годом|с рождеством|с 8 марта|с 23 февраля|с юбилеем|с годовщиной)/iu;
+const CARE_RE = new RegExp(apos(NL + String.raw`(поел[аи]?\?|ты поел|покушал[аи]?|оденься теплее|одевайся теплее|как здоровье|как самочувствие|как себя чувствуешь|позвони (мне|маме|папе)|не болей|береги себя|ты дома\?|дошл[аи]\?|доехал[аи]?\?|напиши,? как (доедешь|дойдешь|дойдёшь)|did you eat|have you eaten|did you get home|are you home\?|text me when you get|take care|how are you feeling|dress warm|hast du (?:schon )?gegessen|bist du (?:gut )?(?:zuhause|angekommen)|pass auf dich auf|schreib mir,? wenn|hai mangiato|sei arrivat[oa]|sei a casa\?|stai attent[oa]|copriti|ovqatlandingmi|ovqat yedingmi|yetib keldingmi|uydamisan|o'zingni ehtiyot qil|ehtiyot bo'l|овқатландингми|етиб келдингми|уйдамисан|эҳтиёт бўл|ўзингни эҳтиёт қил|comiste|llegaste|cuídate|t'as mangé|prends soin de toi|yemek yedin mi|kendine iyi bak)`), 'iu');
+const GREET_RE = new RegExp(apos(NL + String.raw`(с днём рождения|с днем рождения|с др(?![\p{L}])|с праздником|с новым годом|с рождеством|с 8 марта|с 23 февраля|с юбилеем|с годовщиной|happy birthday|hbd|merry christmas|happy new year|happy anniversary|happy holidays|alles gute zum geburtstag|frohe weihnachten|frohes neues|guten rutsch|buon compleanno|buon natale|buon anno|felice anno nuovo|tug'ilgan kuning(?:iz)? bilan|yangi yil(?:ingiz)? bilan|bayram(?:ingiz)? bilan|туғилган кунинг(?:из)? билан|янги йил(?:ингиз)? билан|байрам(?:ингиз)? билан|feliz cumpleaños|feliz navidad|joyeux anniversaire|joyeux noël|bonne année|doğum günün kutlu olsun|iyi bayramlar|mutlu yıllar)`), 'iu');
 function countBy(msgs, re) { const c = new Counter(); for (const m of msgs) if (re.test(m.text)) c.inc(m.sid); return c; }
 
 // Окно анализа (дни) из R; сообщения без служебных и репостов
@@ -121,7 +126,7 @@ function groupStats(msgs, opt = {}) {
     p.emoji += emojis(m.text).length;
     if (m.text.length > p.longest) p.longest = m.text.length;
     if (!prev || prev.cv !== m.cv || m.t - prev.t > (opt.gapMinutes || 60) * 60000) p.starts++;
-    for (const x of m.text.matchAll(NICK_RE)) p.nick.inc(norm(x[1]));
+    for (const x of m.text.matchAll(NICK_RE)) p.nick.inc(norm(x[1] || x[2]));
     if (m.reply != null) { const t = byUid.get(m.reply); if (t && t.sid !== m.sid) { p.repliesGave++; get(t.sid).repliesGot++; } }
     if (m.react) { p.reactGot += m.react.length; }
     prev = m;
@@ -146,7 +151,7 @@ function friendship(msgs, R) {
   for (const m of msgs) {
     const y = dYear(m.day);
     for (const x of m.text.matchAll(NICK_RE)) {
-      const k = norm(x[1]), form = norm(x[0]).replace(/[^а-яa-z-]/g, '');
+      const k = norm(x[1] || x[2]), form = norm(x[0]).replace(/[^\p{L}'-]/gu, '');
       if (isIg(form) || isIg(k)) continue;
       if (!forms.has(k)) forms.set(k, new Counter()); forms.get(k).inc(form);
       const w = k;

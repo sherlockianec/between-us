@@ -22,10 +22,10 @@ function metricMatcher(def) {
     src = terms.map(t => reEsc(norm(t))).join('|');
   } else {
     // слово + любые окончания: «пицца» → «пицц\w*»
-    src = terms.map(t => { t = norm(t); const s = /^[а-я]+$/.test(t) && t.length > 4 ? stem(t) : t; return reEsc(s) + (s !== t || t.length > 4 ? '[а-яa-z]*' : ''); }).join('|');
+    src = terms.map(t => { t = norm(t); const s = /^[а-я]+$/.test(t) && t.length > 4 ? stem(t) : t; return reEsc(s) + (s !== t || t.length > 4 ? '\\p{L}*' : ''); }).join('|');
   }
   let re;
-  try { re = new RegExp(`(?<![а-яa-z0-9])(?:${src})(?![а-яa-z0-9])`, 'giu'); } catch (e) { throw new Error('Ошибка в выражении: ' + e.message); }
+  try { re = new RegExp(`${NL}(?:${src})${NR}`, 'giu'); } catch (e) { throw new Error('Ошибка в выражении: ' + e.message); }
   return text => count(norm(text), re);
 }
 

@@ -75,7 +75,8 @@ function generateQuiz(R, opt = {}) {
   for (const s of people) {
     const top = R.wordsBy[s].most(8);
     if (top.length >= 4) {
-      const others = people.filter(x => x !== s).flatMap(x => R.wordsBy[x].most(20).map(y => y[0])).filter(w => !top.slice(0, 3).some(t => t[0] === w));
+      // Варианты-«обманки» — только частые слова без цифр: редкое слово из одного сообщения может оказаться паролем или кодом.
+      const others = people.filter(x => x !== s).flatMap(x => R.wordsBy[x].most(20).filter(y => y[1] >= 3 && !/\d/.test(y[0]) && !SENSITIVE_RE.test(y[0])).map(y => y[0])).filter(w => !top.slice(0, 3).some(t => t[0] === w));
       const pool = others.length >= 3 ? others : top.slice(3).map(x => x[0]);
       add('words', { type: 'choice', q: `Какое слово чаще всего пишет ${nm(s)}?`, ...choiceOptions(r, top[0][0], pool, level), explain: `«${top[0][0]}» — ${fmt(top[0][1])} ${plural(top[0][1], TIMES)} (без служебных слов).` });
     }

@@ -2,17 +2,33 @@
 // Один проход по сообщениям → агрегаты. Результат не зависит от оформления: смена цветов, порядка
 // и формата слайдов ничего не пересчитывает.
 
-const STOPWORDS = new Set([...STOPWORDS_BASE, ...INTRO_WORDS, ...INTERJECTIONS].map(norm));
+const STOPWORDS = new Set([...STOPWORDS_BASE, ...STOPWORDS_INTL, ...INTRO_WORDS, ...INTERJECTIONS].map(norm));
 const CUTE_RE = Object.entries(CUTE_WORDS).map(([k, v]) => [k, new RegExp(`^(?:${v})$`, 'u')]);
-const RITUALS_RE = Object.entries(RITUALS).map(([k, v]) => [k, new RegExp(`(?<![а-яёa-z])(?:${v})(?![а-яёa-z])`, 'giu')]);
-const WE = new Set(words('мы нас нам нами наш наша наше наши нашего нашей нашему нашим наших we us our'));
-const I = new Set(words('я меня мне мной мною мой моя мое мои моего моей моему моим моих i me my mine'));
+const RITUALS_RE = Object.entries(RITUALS).map(([k, v]) => [k, new RegExp(`${NL}(?:${v})${NR}`, 'giu')]);
+const WE = new Set(words(`мы нас нам нами наш наша наше наши нашего нашей нашему нашим наших we us our ours wir uns unser unsere unseren
+  noi nostro nostra nostri nostre biz bizni bizga bizning bizda bizdan биз бизни бизга бизнинг бизда nosotros nosotras nuestro nuestra
+  nous notre nos nós nosso nossa bizim bize`));
+const I = new Set(words(`я меня мне мной мною мой моя мое мои моего моей моему моим моих i me my mine ich mich mir mein meine meinen
+  io mio mia miei mie men meni menga mening menda mendan мен мени менга менинг менда мендан yo mí mío mía je moi mon ma mes eu
+  meu minha ben beni bana benim`));
 const CLAUSE_SPLIT = /[.,!?;:\n()…"«»—–]+|\s-\s/u;
 const ERR_CATS = ['слитно/раздельно', 'орфография', 'мягкий знак', 'дефис'];
 const ERROR_SETS = Object.fromEntries(Object.entries(ERROR_WORDS).map(([k, v]) => [k, new Set(v.map(norm))]));
 const FREE = new Set([...LOVE_FREE_WORDS].map(norm));
-const TOPIC_RE = Object.entries(TOPICS).map(([k, v]) => [k, new RegExp(`(?<![а-яa-z])(?:${words(v).map(norm).map(reEsc).join('|')})`, 'u')]);
-const EMO_RE = Object.entries(EMOTIONS).map(([k, v]) => [k, v.re ? new RegExp(`(?<![а-яa-z])(?:${norm(v.re)})(?![а-яa-z])`, 'u') : null, new Set([...(v.emoji || '')])]);
+const RU_WORD = /^[а-яё]+(?:-[а-яё]+)*$/u;
+const TOPIC_RE = Object.entries(TOPICS).map(([k, v]) => [k, new RegExp(`${NL}(?:${words(v).map(norm).map(reEsc).join('|')})`, 'u')]);
+const EMO_RE = Object.entries(EMOTIONS).map(([k, v]) => [k, v.re ? new RegExp(`${NL}(?:${norm(v.re)})${NR}`, 'u') : null, new Set([...(v.emoji || '')])]);
+// Быстрые проверки: словари стали многоязычными и длинными, поэтому сначала одна общая регулярка —
+// если в сообщении нет ни одного слова из словаря, отдельные регулярки не запускаются.
+const anyOf = (list, flags) => new RegExp(list.map(rx => rx.source).join('|'), flags);
+const EMO_ANY = anyOf(EMO_RE.filter(x => x[1]).map(x => x[1]), 'u');
+const RIT_ANY = anyOf(RITUALS_RE.map(x => x[1]), 'iu');
+const LOVE_INTL_ANY = anyOf(LOVE_INTL.flatMap(([, a, b]) => (b ? [a, b] : [a])), 'u');
+// Темы и ласковые слова зависят только от слова, поэтому результат запоминается для каждого слова.
+const TOPIC_CACHE = new Map(), CUTE_CACHE = new Map();
+const memo = (cache, k, f) => { let v = cache.get(k); if (v === undefined) { v = f(k); if (cache.size < 300000) cache.set(k, v); } return v; };
+const topicsOf = t => memo(TOPIC_CACHE, t, w => new Set(TOPIC_RE.filter(([, rx]) => rx.test(w)).map(x => x[0])));
+const cuteOf = t => memo(CUTE_CACHE, t, w => { const x = CUTE_RE.find(([, rx]) => rx.test(w)); return x ? x[0] : null; });
 
 // ── Признания в любви ──
 // kind: 'love' — признание, 'ambiguous' — неоднозначно, 'negated' — отрицание («не люблю»),
@@ -20,6 +36,7 @@ const EMO_RE = Object.entries(EMOTIONS).map(([k, v]) => [k, v.re ? new RegExp(`(
 function classifyLove(text) {
   const low = norm(text);
   let love = 0, amb = 0, neg = 0, other = 0;
+  const intl = LOVE_INTL_ANY.test(low);
   for (const sentRaw of low.split(/(?<=[.!?;\n…])/u)) {
     const sent = sentRaw.replace(URL_RE, ' ');
     if (!sent.trim()) continue;
@@ -27,6 +44,14 @@ function classifyLove(text) {
     const tk = tokens(sent).map(squeeze);
     for (const m of sent.matchAll(LOVE_EN_RE)) { if (m[1]) neg++; else love++; }
     if (LOVE_PHRASE_RE.test(sent)) { /(?<![а-яa-z])не (влюбл|без ума)/u.test(sent) ? neg++ : love++; }
+    // другие языки: сначала вырезаем отрицания, потом считаем признания
+    const love0 = love;
+    if (intl) for (const [, re, negRe] of LOVE_INTL) {
+      const s2 = negRe ? sent.replace(negRe, () => { neg++; return ' · '; }) : sent;
+      const n = count(s2, re);
+      if (n) { if (q) amb += n; else love += n; }
+    }
+    if (love === love0 && tk.some(w => LOVE_SOLO.has(w)) && tk.every(w => LOVE_SOLO_FREE.has(w))) { if (q) amb++; else love++; }
     for (let i = 0; i < tk.length; i++) {
       if (!LOVE_VERBS.has(tk[i])) continue;
       const before = tk.slice(Math.max(0, i - 2), i);
@@ -47,7 +72,7 @@ function classifyLove(text) {
 
 function makeFillers(list) {
   const fl = (list && list.length ? list : FILLERS).map(norm).map(squeeze);
-  return { single: new Set(fl.filter(f => !/\s/.test(f))), multi: fl.filter(f => /\s/.test(f)).map(f => [f, new RegExp(`(?<![а-яa-z-])${reEsc(f)}(?![а-яa-z-])`, 'gu')]) };
+  return { single: new Set(fl.filter(f => !/\s/.test(f))), multi: fl.filter(f => /\s/.test(f)).map(f => [f, new RegExp(`(?<![\\p{L}\\p{N}-])${reEsc(f)}(?![\\p{L}\\p{N}-])`, 'gu')]) };
 }
 
 function makeIgnore(list) {
@@ -202,15 +227,17 @@ async function analyze(msgs, names, opt, onProgress) {
     const letters = [...text].filter(c => LETTER.test(c));
     if (letters.length >= 5 && letters.every(isUpper)) P.caps += 1;
     if (letters.length && letters.every(c => !isUpper(c))) P.lower += 1;
-    for (const [rk, rx] of RITUALS_RE) { const n = count(low, rx); if (n) ritualBy[sid].inc(rk, n); }
+    if (RIT_ANY.test(low)) for (const [rk, rx] of RITUALS_RE) { const n = count(low, rx); if (n) ritualBy[sid].inc(rk, n); }
     P.we += toks.filter(t => WE.has(t)).length; P.i += toks.filter(t => I.has(t)).length;
     const lowJ = toks.join(' ');
     for (const g of GREETINGS) if (lowJ === g || lowJ.startsWith(g + ' ')) { greetBy[sid].inc(g); break; }
     if (toks.length <= 3) for (const a of AGREEMENTS) if (lowJ === a || lowJ.startsWith(a + ' ')) { agreeBy[sid].inc(a); break; }
     if (toks[0]) openerBy[sid].inc(toks[0]);
-    for (const [tn, rx] of TOPIC_RE) if (rx.test(lowJ)) { topicBy[sid].inc(tn); M.topics.inc(tn); P.topic_msgs += 1; }
+    const tps = new Set(); for (const t of toks) for (const tn of topicsOf(t)) tps.add(tn);
+    if (tps.size) for (const [tn] of TOPIC_RE) if (tps.has(tn)) { topicBy[sid].inc(tn); M.topics.inc(tn); P.topic_msgs += 1; }
+    const emoText = EMO_ANY.test(lowJ);
     for (const [en, rx, es] of EMO_RE) {
-      if ((rx && rx.test(lowJ)) || em.some(e => es.has(first(e))) || (en === 'юмор' && laughSet.size)) { emoBy[sid].inc(en); M.emos.inc(en); }
+      if ((emoText && rx && rx.test(lowJ)) || em.some(e => es.has(first(e))) || (en === 'юмор' && laughSet.size)) { emoBy[sid].inc(en); M.emos.inc(en); }
     }
     let cuteHit = false;
     const clean = [];
@@ -218,7 +245,8 @@ async function analyze(msgs, names, opt, onProgress) {
       if (laughSet.has(t) || LAUGH_TOKEN_RE.test(t)) continue;
       clean.push(t);
       allWordsBy[sid].inc(t);
-      for (const [label, rx] of CUTE_RE) if (rx.test(t)) { cuteBy[sid].inc(label); P.cute += 1; M.cute.inc(sid); cuteHit = true; break; }
+      const label = cuteOf(t);
+      if (label) { cuteBy[sid].inc(label); P.cute += 1; M.cute.inc(sid); cuteHit = true; }
       if (t.length > 1 && !stop.has(t) && !isIgnored(t) && !/^\d+$/.test(t)) { wordsBy[sid].inc(t); M.wordsC.inc(t); }
     }
     if (cuteHit) firstOf('cute', m, k);
@@ -244,7 +272,9 @@ async function analyze(msgs, names, opt, onProgress) {
     if (!hidden.has(m.id) && (!longestMsg || toks.length > longestMsg[0])) longestMsg = [toks.length, sid, m.t, text, k];
     // Грамотность (эвристика): ошибки и стиль считаются отдельно.
     const G = grammar[sid];
-    G.words += toks.length;
+    // Грамотность — это проверка русских слов, поэтому делим только на русские слова:
+    // английские, немецкие, узбекские и прочие слова не «разбавляют» и не портят показатель.
+    G.words += toks.filter(t => RU_WORD.test(t)).length;
     for (const t of toks) {
       for (const c of ['слитно/раздельно', 'орфография']) if (ERROR_SETS[c] && ERROR_SETS[c].has(t)) { G.cats.inc(c); G.errors++; G.examples.inc(t); }
       if (NO_SOFT_SIGN_RE.test(t) && !NO_SOFT_SIGN_OK.has(t) && toks.includes('ты')) { G.cats.inc('мягкий знак'); G.errors++; G.examples.inc(t); }

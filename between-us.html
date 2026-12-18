@@ -1099,16 +1099,27 @@ const mkShort = k => MON[k % 12];
 
 // ── текст ──
 const URL_RE = /https?:\/\/\S+|www\.\S+/giu;
-const WORD_RE = /[a-zа-яё0-9]+(?:[-'][a-zа-яё0-9]+)*/giu;
+// Слова на любом языке: латиница с диакритикой (ä ö ü ß à è é ì ò ù ç ñ ş ı), кириллица (в том числе узбекские ў қ ғ ҳ).
+// Апострофы внутри слова (узбекские oʻ/gʻ — ʻ ʼ ‘ ’ `, английское don't, итальянское t'amo) слово не разрывают.
+// Комбинируемые ударения/точки (U+0300–036F) входят в слово, а невидимый селектор эмодзи (❤️ = ❤ + U+FE0F) — нет.
+const WORD_RE = /[\p{L}\p{N}][\p{L}\p{N}\u0300-\u036f]*(?:[-'ʻʼ‘’`][\p{L}\p{N}][\p{L}\p{N}\u0300-\u036f]*)*/gu;
+// Буква любого алфавита — для границ слов в регулярках словарей (раньше было [а-яa-z]).
+const NL = '(?<![\\p{L}\\p{N}\\u0300-\\u036f])', NR = '(?![\\p{L}\\p{N}\\u0300-\\u036f])';
+// В исходном (не нормализованном) тексте апостроф бывает любым: oʻ, o‘, o', o` — в шаблоне «'» значит любой из них.
+const apos = src => src.replace(/'/g, "['ʻʼ‘’`]");
 const SMILE_BRACKET_RE = /(?<![(:;=8xх])\)+|[:;=]-?\)+|\(:/gu;
 const SAD_BRACKET_RE = /(?<![):;=8])\({2,}|[:;=]-?\(+/gu;
 const EMOJI_RE = /\p{Regional_Indicator}{2}|\p{Extended_Pictographic}[\u{FE0F}\u{1F3FB}-\u{1F3FF}]?(?:\u200D\p{Extended_Pictographic}\u{FE0F}?)*/gu;
 const NOT_EMOJI = new Set(['©', '®', '™', '‼', '⁉', 'ℹ', '↔', '↕', '〰', '〽']);
+// Смех на разных языках: ахах/хаха (ru), haha/hehe/hihi/ahah (en, de, it), xaxa/ҳаҳа (uz), jaja/jeje (es), mdr/ptdr (fr), kkkk (pt).
 const LAUGH_TOKEN_RE = new RegExp('^(?:(?=[ах]*ах)(?=[ах]*ха)[ах]{4,}|(?:х[еэ]){2,}х?|(?:х[иы]){2,}х?|(?:ha|ah){2,}h?|' +
-  '(?:he){2,}|лол|lol|lmao|ору|ржу|ржака|ржунимагу|хд|xd|кек|пх[ах]{2,}|пхпх[пх]*|бгг+|гыгы[гы]*|ахах[ах]*|хаха[ха]*|ха{3,}|а{1,}х{2,}[ах]*)$', 'u');
-const norm = s => s.toLowerCase().replace(/ё/g, 'е');
-// «люблююю» → «люблю», «ооочень» → «очень»: 3+ одинаковых буквы подряд сжимаются до одной.
-const squeeze = w => w.replace(/([а-яa-z])\1{2,}/gu, '$1');
+  '(?:he){2,}|(?:hi){2,}h?|(?:xa|ax){2,}x?|(?:ҳа|аҳ){2,}ҳ?|(?:ja|aj){2,}j?|(?:je){3,}|lmfao|rofl|mdr|ptdr|kkkk+|' +
+  'лол|lol|lmao|ору|ржу|ржака|ржунимагу|хд|xd|кек|пх[ах]{2,}|пхпх[пх]*|бгг+|гыгы[гы]*|ахах[ах]*|хаха[ха]*|ха{3,}|а{1,}х{2,}[ах]*)$', 'u');
+// Нормализация: нижний регистр, «ё» → «е», все виды апострофа (oʻzbek, o‘zbek, o`zbek, don’t) → обычный «'».
+const NORM_NEED = /[ё\u0300-\u036f\u02bb\u02bc\u2018\u2019`]/u;
+const norm = s => { s = s.toLowerCase(); return NORM_NEED.test(s) ? s.normalize('NFC').replace(/ё/g, 'е').replace(/[ʻʼ‘’`]/g, "'") : s; };
+// «люблююю» → «люблю», «ооочень» → «очень», «sooo» → «so»: 3+ одинаковых буквы подряд сжимаются до одной.
+const squeeze = w => w.replace(/(\p{L})\1{2,}/gu, '$1');
 const tokens = text => (text.match(WORD_RE) || []).map(norm);
 const median = a => { if (!a.length) return null; const s = Float64Array.from(a).sort(); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const mean = a => a.length ? sum(a) / a.length : 0;
@@ -1175,6 +1186,55 @@ the a an and or but i you he she it we they me my your yours to of in on at for 
 this that these those not no yes ok so just do does did don't dont im i'm it's its have has had will would can what
 `);
 
+// ── Многоязычность ──
+// Переписка часто идёт на нескольких языках сразу. Чтобы статистика не перекашивалась в сторону русского,
+// словари ниже дополнены английским, немецким, итальянским, узбекским (латиница и кириллица),
+// а также испанским, французским, португальским и турецким. Интерфейс остаётся русским.
+// Апострофы в узбекской латинице (oʻ, gʻ — ʻ ʼ ‘ ’ `) при разборе приводятся к обычному «'».
+const STOPWORDS_INTL = words(`
+am is are was were being has having does doing an the and but if or because as until while of at by for with about against
+between into through during before after above below to from up down out off over under again further then once here there
+when where why how all any both each few more most other some such nor only own same than too very can will just should now
+myself yourself him his her hers its ours they them their theirs which who whom what's that's there's he's she's we're they're
+you're youre i've ive i'll ill i'd you'll you've isn't wasn't aren't weren't doesn't didn't don't can't cant won't wont
+wouldn't couldn't shouldn't haven't hasn't u ur ya yeah yep yup nope okay oh ah uh um hmm wow oops lol also get got go going
+gonna wanna gotta like really would could one know think well even still back want much maybe yet let let's
+ich du er sie es wir ihr mich dich sich uns euch mir dir ihm ihn ihnen mein meine meinen meinem meiner meins dein deine deinen
+deinem deiner sein seine seinen seinem ihre ihren ihrem unser unsere euer eure der die das den dem des ein eine einen einem
+einer und oder aber doch denn weil dass daß wenn als wie wo was wer warum wieso weshalb nicht kein keine keinen keiner nein ja
+ist bin bist sind seid war warst waren wird wirst werden wurde hat habe hab hast haben hatte hätte kann kannst können muss
+musst müssen will willst soll sollte würde mit von zu zum zur im an am auf aus bei nach für über unter vor durch gegen ohne um
+bis so auch noch schon nur mal jetzt dann da hier dort sehr ganz immer nochmal gerade halt eben ok okay ach na ne nee jo jap
+genau man gibt geht alles alle viel mehr etwas nichts heute morgen gestern grad bisschen
+io tu lui lei noi voi loro mi ti si ci vi lo la li le gli ne il i un uno una di da in con su per tra fra del della dello dei
+degli delle al allo alla ai agli alle dal dalla dai dalle nel nello nella nei nelle sul sulla sui sulle e ed o ma se che chi
+cosa come dove quando perché perche anche ancora già gia non no sì è e' sono sei siamo siete era ero eri ho hai ha abbiamo
+avete hanno avevo fare fatto faccio fai fa sto stai sta stiamo molto tanto poco più piu meno così cosi poi allora quindi
+questo questa questi queste quello quella quelli quelle mio mia miei mie tuo tua tuoi tue suo sua suoi sue nostro nostra
+vostro vostra boh beh eh ah oh mah dai va vabbè vabbe tutto tutti tutta tutte solo proprio qui qua lì là c'è ce oggi domani
+ieri adesso ora
+men sen u biz siz ular meni seni uni bizni sizni ularni menga senga unga bizga sizga ularga mening sening uning bizning
+sizning ularning menda senda unda bizda sizda mendan sendan undan va ham yoki lekin ammo biroq chunki agar bilan uchun bu shu
+o'sha osha ana mana bunda shunda qanday qanaqa nima nimaga nega qayer qayerda qayerga qachon kim qancha necha ha xa yo'q yoq
+xo'p xop mayli emas edi ekan bor kerak bo'ldi boldi bo'lsa bo'ladi buladi juda endi hali hozir xozir keyin oldin yana faqat
+hamma hammasi bir deb degan dedi da ku-da ku chi mi-a ok bugun ertaga kecha
+мен сен биз сиз улар мени сени уни бизни сизни уларни менга сенга унга бизга сизга уларга менинг сенинг унинг бизнинг
+сизнинг уларнинг ва ҳам хам ёки лекин аммо бироқ чунки агар билан учун бу шу ўша ана мана қандай қанақа нима нимага нега
+қаер қаерда қачон ким қанча неча ҳа йўқ йук хўп хоп майли эмас эди экан бор керак бўлди болди бўлса бўлади жуда энди ҳали
+ҳозир кейин олдин яна фақат ҳамма ҳаммаси бир деб деган деди бугун эртага кеча
+yo tú tu él ella nosotros vosotros ellos me te se nos os lo la los las le les un una unos unas el de del al en con por para
+y o pero si que qué como cómo donde dónde cuando cuándo porque porqué es soy eres somos son está estoy estás estamos están
+muy más mas ya sí también bueno pues mi mis tu tus su sus este esta esto ese esa eso hay
+je tu il elle nous vous ils elles me te se le la les un une des du de au aux et ou mais si que qui quoi comme où quand parce
+est suis es sommes êtes sont ai as avons avez ont pas ne plus très tres aussi bien mon ma mes ton ta tes son sa ses ce cette
+ces ça ca c'est j'ai oui non alors donc voilà voila
+eu você voce ele ela nós nos eles elas o os um uma uns umas do da dos das no na nos nas em com por para e ou mas se que
+como onde quando porque é sou está estou não sim muito mais também tambem meu minha seu sua isso isto esse essa
+ben sen o biz siz onlar beni seni onu bizi sizi onları bana sana ona bize size onlara benim senin onun bizim sizin ve veya
+ama fakat çünkü eğer ile için bu şu ne nasıl neden niye nerede ne zaman kim evet hayır yok var değil çok daha bir de da mi
+mı mu mü şey şimdi sonra
+`);
+
 // Вводные слова и конструкции (вне рейтингов, но не «паразиты»).
 const INTRO_WORDS = words(`
 кажется наверное наверно возможно конечно разумеется например впрочем во-первых во-вторых во-третьих
@@ -1187,6 +1247,8 @@ const INTRO_PHRASES = ['может быть', 'скорее всего', 'по-�
 const INTERJECTIONS = words(`
 ой ай ах ох эх ух ух-ты ого эм хм хмм мм ммм э ээ а аа оу уф фух фу тьфу бе ой-ой ай-ай ох-ох
 вау упс опа оп опачки ура увы ой-ей тсс ня мяу о ы ыы
+oh ah eh uh um umm hmm hm mmm wow oops whoa yay ugh ooh aww aw ach och oje ohje ups hui juhu uff mah boh beh ehm ehi
+voy voy-bo' voybo' uh-uh ey eyy войбо вой эй ay oi ouf hein ya
 `);
 
 // Слова-паразиты, включая многословные и разговорные варианты.
@@ -1198,6 +1260,14 @@ const FILLERS = [
   'буквально', 'слушай', 'слышь', 'понимаешь', 'как его', 'короче говоря', 'по факту', 'в целом',
   'получается', 'так-то', 'конкретно', 'щас', 'ща', 'как говорится', 'знаешь', 'видишь ли', 'допустим',
   'то есть', 'тоесть', 'типа того', 'и всё такое', 'и все такое',
+  // en
+  'basically', 'literally', 'actually', 'you know', 'i mean', 'kind of', 'kinda', 'sort of', 'sorta', 'whatever',
+  // de
+  'halt', 'quasi', 'sozusagen', 'irgendwie', 'eigentlich', 'also', 'naja', 'weißt du', 'oder so',
+  // it
+  'cioè', 'cioe', 'tipo', 'praticamente', 'insomma', 'diciamo', 'comunque', 'in pratica',
+  // uz
+  'xullas', 'haligi', 'xaligi', 'anaqa', "ya'ni", 'yani', 'manavi', 'umuman olganda', 'хуллас', 'ҳалиги', 'халиги', 'анақа', 'яъни',
 ];
 
 // Сленг и намеренные сокращения: это СТИЛЬ, а не ошибки.
@@ -1208,7 +1278,8 @@ const SLANG_WORDS = new Set(words(`
 `));
 
 // Ласковые обращения: подпись → регулярка по слову.
-const L = '[а-яёa-z]';
+// Любая строчная буква: кириллица (включая узбекские ў қ ғ ҳ), латиница с диакритикой, узбекский апостроф.
+const L = "[а-яёa-zà-öø-ÿßœçğışñўқғҳ']";
 const CUTE_WORDS = {
   'котик': `кот(ик|ичек|ичка|еночек|енок|ька|ейка)${L}*|котя|коть|кошеч${L}*|кис(онька|уля|ка|ик|онок)${L}*|киса|кису|кисе|кисуль${L}*`,
   'зайка': `зай(ка|чик|чонок|ушка|ец|ченок|ки|ку|ке|кой|чику|чика)${L}*|зая|заюш${L}*|заинь${L}*|зайч${L}*`,
@@ -1228,7 +1299,26 @@ const CUTE_WORDS = {
   'сокровище': `сокровищ${L}*`,
   'детка': `детк${L}*|baby|babe|бейб${L}*|бэйби`,
   'мур': `мур+|мурр${L}*|мурчал${L}*`,
-  'honey': `honey|sweetie|cutie|darling|sweetheart`,
+  'honey': `honey|hun|hon|sweetie|sweetiepie|cutie|cutiepie|darling|sweetheart|bae|babygirl|babyboy|pumpkin|cupcake`,
+  // de
+  'schatz': `schatz|schatzi|schätzchen|schatzilein|liebling|liebste|liebster|liebes`,
+  'mausi': `maus|mausi|mäuschen|hase|hasi|häschen|bärchen|spatz|spatzi|süße|süßer|suesse|schnucki|engelchen`,
+  // it
+  'amore': `amore|amoruccio|amorino|amorina|amor|amour|amorcito`,
+  'tesoro': `tesoro|tesorino|tesorina|piccola|piccolo|piccolina|piccolino|cucciol[oa]|cucciolott[oa]|patatin[oa]|stellina|bimba|cariño|carino|chéri|chérie|cherie|chouchou`,
+  // uz (латиница и кириллица)
+  'jonim': `jon(im|ginam|ginim|ginam|jonim|imsan|imga|imni)|жон(им|гинам|гиним|жоним|имсан|имга|имни)`,
+  'azizim': `aziz(im|am|imsan|imga|ginam)|азиз(им|ам|имсан|имга|гинам)`,
+  'sevgilim': `sevgil(im|imsan|imga|imni)|севгил(им|имсан|имга|имни)`,
+  'asalim': `asal(im|ginam|jon|imsan)|асал(им|гинам|жон|имсан)`,
+  'shirinim': `shirin(im|gina|ginam|toy|imsan)|ширин(им|гина|гинам|той|имсан)`,
+  'quyoshim': `quyosh(im|ginam)|қуёш(им|гинам)|куёш(им|гинам)`,
+  'yuragim': `yurag(im|ginam)|юраг(им|гинам)`,
+  "qo'zichog'im": `qo'zichog'im|qozichogim|qo'zim|қўзичоғим|қўзим`,
+  'hayotim': `hayot(im|ginam|imsan)|ҳаёт(им|гинам|имсан)|хаёт(им|гинам)`,
+  'malikam': `malika(m|jon)|малика(м|жон)|prinzessin|principessa|princess`,
+  // tr
+  'aşkım': `aşkım|askim|aşkim|canım|canim|bebeğim|bebegim|tatlım|tatlim|hayatım|hayatim`,
 };
 
 // Признания в любви: глагол рядом с «тебя/you», без отрицания перед глаголом.
@@ -1245,25 +1335,74 @@ const LOVE_OTHER_OBJECT = new Set(words(`его ее их маму папу ро
 const LOVE_PHRASE_RE = /(?<![а-яa-z])(влюбл[её]н[а-я]* в тебя|влюбилась в тебя|влюбился в тебя|без ума от тебя)(?![а-яa-z])/u;
 const LOVE_EN_RE = /(?<![a-z'])(?:i\s+)?(?:(don'?t|do not|never)\s+)?(?:love|luv)\s+(?:you|u|ya)(?![a-z])|(?<![a-z])(ily|ilu|ilysm)(?![a-z])/giu;
 
+// Признания на других языках: [язык, признание, отрицание]. Текст уже нормализован (нижний регистр, апостроф «'»).
+// Сначала из предложения вырезается отрицание («ich liebe dich nicht», «non ti amo», «sevmayman»),
+// потом считаются признания. Вопрос («ti amo?») — неоднозначно, как и в русском.
+const LOVE_RX = s => new RegExp(NL + '(?:' + s + ')' + NR, 'gu');
+const UZ_MOD = "(?:(?:juda|ham|xam|qattiq|ko'p|kop|chin\\s+dildan|jonimdan|cheksiz|shunaqa|shunday|hammadan)\\s+)*";
+const UZC_MOD = '(?:(?:жуда|ҳам|хам|қаттиқ|кўп|чин\\s+дилдан|жонимдан|чексиз|шунақа|шундай|ҳаммадан)\\s+)*';
+const UZ_V = "(?:sevaman|sevaman-ku|yax?shi\\s+(?:ko'?|ku)raman|ya[xh]shi\\s+(?:ko'?|ku)raman|sevib\\s+qoldim)";
+const UZC_V = '(?:севаман|яхши\\s+к[ўу]раман|севиб\\s+қолдим)';
+const LOVE_INTL = [
+  ['en', LOVE_RX("(?:i'm|i\\s+am|im)\\s+(?:so\\s+)?(?:madly\\s+)?in\\s+love\\s+with\\s+you|i\\s+adore\\s+you|lysm"),
+    LOVE_RX("(?:not|never)\\s+(?:been\\s+)?in\\s+love\\s+with\\s+you|(?:don't|do\\s+not)\\s+adore\\s+you")],
+  ['de', LOVE_RX('(?:ich\\s+)?lieb(?:e)?\\s+dich|(?:ich\\s+)?hab(?:e)?\\s+dich\\s+(?:so\\s+|sehr\\s+|ganz\\s+|total\\s+|unendlich\\s+|mega\\s+|voll\\s+|auch\\s+)*lieb|(?:ich\\s+)?bin\\s+(?:so\\s+)?(?:in\\s+dich\\s+verliebt|verliebt\\s+in\\s+dich)|hdl|hdgdl|hdmdl|ild'),
+    LOVE_RX('lieb(?:e)?\\s+dich\\s+(?:\\p{L}+\\s+)?nicht|hab(?:e)?\\s+dich\\s+(?:\\p{L}+\\s+)?nicht\\s+(?:mehr\\s+)?lieb|(?:nicht|nie)\\s+(?:mehr\\s+)?(?:in\\s+dich\\s+)?verliebt|nicht\\s+(?:mehr\\s+)?(?:lieb(?:e)?)\\s+dich')],
+  ['it', LOVE_RX("ti\\s+amo|t'amo|ti\\s+voglio\\s+(?:tanto\\s+|così\\s+|cosi\\s+|troppo\\s+|un\\s+mondo\\s+di\\s+)?bene|ti\\s+adoro|tvb|tvtb|tvtttb|tvukdb|sono\\s+(?:così\\s+|cosi\\s+)?innamorat[oa]\\s+di\\s+te"),
+    LOVE_RX("non\\s+(?:ti\\s+amo|t'amo|ti\\s+voglio\\s+(?:più\\s+|piu\\s+)?bene|ti\\s+adoro|sono\\s+(?:più\\s+|piu\\s+)?innamorat[oa]\\s+di\\s+te)")],
+  ['uz', LOVE_RX(`(?:seni|sizni|seniyam|sizniyam)\\s+${UZ_MOD}${UZ_V}|${UZ_V}\\s+(?:seni|sizni)|men\\s+(?:ham|xam)\\s+(?:seni\\s+|sizni\\s+)?${UZ_MOD}${UZ_V}|seni\\s+sevib\\s+qoldim`),
+    LOVE_RX("sevmayman|sevmay\\s+qoldim|ya[xh]shi\\s+(?:ko'?|ku)rmayman")],
+  ['uz-cyr', LOVE_RX(`(?:сени|сизни|сениям|сизниям)\\s+${UZC_MOD}${UZC_V}|${UZC_V}\\s+(?:сени|сизни)|мен\\s+(?:ҳам|хам)\\s+(?:сени\\s+|сизни\\s+)?${UZC_MOD}${UZC_V}`),
+    LOVE_RX('севмайман|севмай\\s+қолдим|яхши\\s+к[ўу]рмайман')],
+  ['es-pt', LOVE_RX('te\\s+(?:quiero|amo|adoro)|tqm|tkm|estoy\\s+enamorad[oa]\\s+de\\s+ti|eu\\s+te\\s+amo|amo\\s+você|amo\\s+voce|te\\s+amo\\s+muito'),
+    LOVE_RX('(?:no|não|nao)\\s+te\\s+(?:quiero|amo|adoro)|ya\\s+no\\s+te\\s+(?:quiero|amo)')],
+  ['fr', LOVE_RX("je\\s+t'aime|j\\s*t'aime|jtm|je\\s+t'adore|t'aime\\s+fort|je\\s+suis\\s+amoureu(?:x|se)\\s+de\\s+toi"),
+    LOVE_RX("je\\s+ne\\s+t'aime\\s+(?:pas|plus)|je\\s+t'aime\\s+(?:pas|plus)|t'aime\\s+pas")],
+  ['tr', LOVE_RX('seni\\s+(?:çok\\s+|cok\\s+)*(?:seviyorum|seviyom)|(?:seviyorum|seviyom)\\s+seni|sana\\s+aşığım|aşığım\\s+sana|sni\\s+svyrm'),
+    LOVE_RX('(?:seni\\s+)?sevmiyorum')],
+];
+// «Голое» признание без «тебя» в других языках: «men ham sevaman», «juda sevaman ❤️», «мен ҳам севаман».
+const LOVE_SOLO = new Set(words('sevaman севаман seviyorum'));
+const LOVE_SOLO_FREE = new Set(words(`men ham xam juda qattiq ko'p kop seni sizni sevaman cheksiz jonim azizim
+  мен ҳам хам жуда қаттиқ кўп сени сизни севаман чексиз жоним азизим ben de seni çok cok seviyorum`));
+
 const HEARTS = new Set([...'❤💕💖💗💓💞💘💝💙💜🧡💛💚🤍🖤🤎♥💌💟😍🥰😘😻💋']);
 const LAUGH_EMOJI = new Set([...'😂🤣😹😆']);
 
 // Ритуалы общения.
 const RITUALS = {
-  'доброе утро': `доброе утро|добрым утром|доброго утра|доброутро|утречк${L}*|с добрым|good morning`,
-  'спокойной ночи': `спокойной ночи|споки|споке|сладких снов|спокинок${L}*|добрых снов|good night|спи сладко`,
-  'скучаю': `скучаю|скучал|скучала|соскучил${L}*|скучаешь|miss you`,
-  'спасибо': `спасибо|спасиб${L}*|спс|благодар${L}*|пасиб${L}*|thanks?|thx|thank you`,
-  'прости': `прости|простите|извини${L}*|извени${L}*|сорри|сори|sorry|виноват${L}*`,
-  'целую': `целую|цьом${L}*|чмок${L}*|поцелу${L}*|целовать|kiss${L}*|чмоки`,
-  'обнимаю': `обнимаю|обнимашк${L}*|обнимаемся|обнять|обниму|hug${L}*`,
+  // после «|» — en · de · it · uz (латиница) · uz (кириллица) · es/pt · fr · tr
+  'доброе утро': `доброе утро|добрым утром|доброго утра|доброутро|утречк${L}*|с добрым|good morning|gm|mornin'?|guten morgen|moin|` +
+    `buongiorno|buon giorno|xayrli tong|xayirli tong|tong muborak|хайрли тонг|хайирли тонг|buenos d[ií]as|bom dia|bonjour|g[üu]nayd[ıi]n`,
+  'спокойной ночи': `спокойной ночи|споки|споке|сладких снов|спокинок${L}*|добрых снов|good night|goodnight|gn|night night|nighty night|` +
+    `sweet dreams|gute nacht|n8|schlaf gut|schlaf schön|süße träume|buonanotte|buona notte|sogni d'oro|xayrli tun|xayirli tun|` +
+    `yaxshi uxla|tinch uxla|хайрли тун|хайирли тун|яхши ухла|тинч ухла|buenas noches|boa noite|bonne nuit|iyi geceler|спи сладко`,
+  'скучаю': `скучаю|скучал|скучала|соскучил${L}*|скучаешь|miss you|missing you|miss u|miss ya|vermiss(?:e)? dich|ich vermisse|` +
+    `mi manchi|mi manchi tanto|sog'indim|sogindim|sog'inyapman|soginyapman|sog'indingmi|соғиндим|согиндим|соғиняпман|` +
+    `te extraño|te echo de menos|saudade${L}*|tu me manques|(?:seni )?özledim|ozledim`,
+  'спасибо': `спасибо|спасиб${L}*|спс|благодар${L}*|пасиб${L}*|thanks?|thx|thank you|ty|tysm|danke${L}*|vielen dank|grazie|` +
+    `grazie mille|rahmat|raxmat|katta rahmat|tashakkur|рахмат|раҳмат|ташаккур|gracias|obrigad[oa]|merci|te[şs]ekk[üu]r${L}*|sa[ğg] ?ol`,
+  'прости': `прости|простите|извини${L}*|извени${L}*|сорри|сори|sorry|sry|apologi${L}*|entschuldig${L}*|tut mir leid|verzeih${L}*|` +
+    `scusa${L}*|mi dispiace|kechir${L}*|uzr|кечир${L}*|узр|perd[oó]n|lo siento|desculp${L}*|d[ée]sol[ée]e?|pardon|[öo]z[üu]r dilerim|kusura bakma|виноват${L}*`,
+  'целую': `целую|цьом${L}*|чмок${L}*|поцелу${L}*|целовать|kiss${L}*|xoxo|чмоки|küss${L}*|kuss|bussi|bacio|baci|bacion${L}*|` +
+    `bacin${L}*|o'paman|opaman|o'pib qoldim|ўпаман|упаман|besos?|beijos?|bisous?|bisou|[öo]p[üu]yorum`,
+  'обнимаю': `обнимаю|обнимашк${L}*|обнимаемся|обнять|обниму|hug${L}*|cuddl${L}*|umarm${L}*|drück dich|knuddel${L}*|` +
+    `ti abbraccio|abbracci${L}*|quchoqlayman|quchoqlab|bag'rimga bosaman|қучоқлайман|қучоқлаб|abrazo${L}*|abraço${L}*|c[âa]lin${L}*|sar[ıi]l[ıi]yorum`,
 };
 
 // Приветствия и согласия — для речевого отпечатка.
 const GREETINGS = ['привет', 'приветик', 'приветики', 'прив', 'хай', 'хей', 'хеллоу', 'hello', 'hi', 'hey', 'здравствуй',
-  'здорово', 'салют', 'добрый день', 'добрый вечер', 'доброе утро', 'утречко', 'ку', 'йоу', 'алоха'];
+  'здорово', 'салют', 'добрый день', 'добрый вечер', 'доброе утро', 'утречко', 'ку', 'йоу', 'алоха',
+  'hiya', 'heyy', 'yo', 'sup', 'good morning', 'good evening', 'hallo', 'servus', 'moin', 'guten tag', 'guten abend', 'guten morgen',
+  'ciao', 'salve', 'buongiorno', 'buonasera', 'ehi', 'salom', 'assalomu alaykum', 'assalomu aleykum', 'assalom', 'salomlar',
+  "qalaysan", 'qalesan', 'qalaysiz', 'салом', 'ассалому алайкум', 'ассалом', 'саломлар', 'қалайсан', 'қалайсиз',
+  'hola', 'buenas', 'olá', 'ola', 'oi', 'bonjour', 'salut', 'coucou', 'merhaba', 'selam', 'slm'];
 const AGREEMENTS = ['да', 'ага', 'угу', 'ок', 'окей', 'оке', 'хорошо', 'конечно', 'давай', 'согласна', 'согласен',
-  'точно', 'ладно', 'лан', 'договорились', 'го', 'идет', 'принято', 'yes', 'yep', 'ok', 'okay', 'sure', 'пойдет', 'норм', 'да-да', 'дада'];
+  'точно', 'ладно', 'лан', 'договорились', 'го', 'идет', 'принято', 'yes', 'yep', 'ok', 'okay', 'sure', 'пойдет', 'норм', 'да-да', 'дада',
+  'yeah', 'yup', 'alright', 'fine', 'deal', 'of course', 'ja', 'jo', 'jap', 'klar', 'genau', 'stimmt', 'passt', 'gerne', 'alles klar',
+  'sì', 'si', 'certo', 'va bene', "d'accordo", 'perfetto', 'esatto', 'vabbè', 'ha', 'xa', "xo'p", 'xop', 'mayli', "bo'pti", 'bopti',
+  'albatta', "to'g'ri", 'togri', 'ҳа', 'ха', 'хўп', 'хоп', 'майли', 'бўпти', 'албатта', 'тўғри', 'claro', 'vale', 'sim', 'oui',
+  "d'acc", 'evet', 'tamam', 'olur'];
 
 // Частые ошибки по категориям (эвристика, не полноценная проверка грамматики).
 const ERROR_WORDS = {
@@ -1305,6 +1444,72 @@ const TOPICS = {
   'Юмор': 'мем шутк прикол смешн угар ржака',
 };
 
+// Темы на других языках (начала слов, как выше; без пробелов). en · de · it · uz · uz-кириллица · es/fr/tr.
+const TOPICS_INTL = {
+  'Повседневная жизнь': `tired sleepy sleeping woke shower commute müde schlafen aufgestanden dusche stanco stanca dormire dormito sveglia doccia
+    charchad charchab uxlay uxladim uyg'on uyqu uygon чарчад чарчаб ухлай ухладим уйғон уйқу cansad dormir fatigu yorgun uyudum`,
+  'Работа': `work job office boss meeting colleague coworker salary deadline client project interview arbeit büro chef kollege gehalt
+    projekt kunde besprechung lavor ufficio  riunion collega stipendi progett cliente colloqui ishda ishga ishdan ishxona ishlay
+    ishim ishing ofis boshliq majlis hamkasb maosh oylik loyiha mijoz ишда ишга ишдан ишхона ишлай ишим бошлиқ мажлис ҳамкасб маош
+    ойлик лойиҳа мижоз trabaj oficina travail bureau patron  işim toplantı maaş`,
+  'Учёба': `school study studying exam lecture university college homework teacher classes schule studium prüfung klausur vorlesung
+    hausaufgab lehrer scuola studi universit esame lezion compit professor maktab universitet imtihon darsga darsda darsim talaba
+    o'qituvchi o'qish oqish institut мактаб университет имтиҳон дарсга дарсда талаба ўқитувчи ўқиш escuela examen école examen okul sınav ders`,
+  'Семья': `mom mum mother dad father parents brother sister grandma grandpa daughter family aunt uncle mama papa mutter vater eltern
+    bruder schwester oma opa sohn tochter familie tante onkel mamma papà genitori fratell sorell nonna nonno figli famiglia zia
+    onam onang onasi dadam dadang otam otang opam akam akang ukam ukang singlim buvim bobom oila o'g'lim qizim xolam tog'am
+    онам онанг дадам дадангиз отам опам акам укам синглим бувим бобом оила ўғлим қизим холам тоғам madre padre hermano hermana
+    famille maman frère soeur annem babam kardeş aile`,
+  'Отношения': `relationship dating jealous wedding anniversary together breakup girlfriend boyfriend beziehung eifersücht hochzeit
+    jahrestag zusammen freundin relazion appuntament gelos matrimoni anniversari insieme fidanzat munosabat uchrashuv rashk
+    to'yimiz to'yga nikoh uzuk birga муносабат учрашув рашк тўйимиз тўйга никоҳ узук бирга relación novi boda mariage ensemble ilişki düğün`,
+  'Еда': `food eating dinner lunch breakfast pizza sushi coffee cook restaurant hungry burger essen frühstück mittagessen abendessen
+    kaffee kochen hunger mangia pranzo cena colazion pizz caffè caffe cucin ristorant ovqat tushlik kechki nonushta choy qahva palov
+    somsa lag'mon restoran ochqoldim овқат тушлик нонушта чой қаҳва палов сомса лағмон ресторан comida cenar desayun manger dîner
+    déjeuner yemek kahvaltı`,
+  'Путешествия': `travel trip vacation holiday flight airport hotel ticket luggage passport beach reise urlaub flug flughafen koffer strand
+    viaggi vacanz volo aeroporto albergo biglietto valigia spiaggia sayohat ta'til parvoz aeroport mehmonxona chipta samolyot
+    dengiz саёҳат таътил парвоз аэропорт меҳмонхона чипта самолёт денгиз viaje vacaciones playa voyage vacances plage tatil seyahat`,
+  'Покупки': `buying bought shopping order amazon store discount package delivery kaufen gekauft bestell einkauf rabatt paket lieferung
+    compra comprat ordinat negozio sconto pacco consegna sotib xarid buyurtma do'kon dokon chegirma bozor сотиб харид буюртма дўкон
+    чегирма бозор tienda achet magasin alışveriş sipariş`,
+  'Финансы': `money bank loan rent salary payment paid debt taxes budget invest dollar euro geld kredit miete bezahl schulden steuer
+    soldi banca prestito mutuo affitto pagare pagato debito tasse pulim pulni pulga qarz to'lov tolov soliq dollar karta пулим пулни
+    пулга қарз тўлов солиқ доллар карта dinero argent banque  borç`,
+  'Здоровье': `sick doctor hospital pill fever headache medicine pharmacy krank arzt krankenhaus tablette fieber erkält kopfschmerz
+    medikament apotheke malat dottor medico ospedal febbre raffreddor farmacia medicin kasal shifokor vrach kasalxona dori isitma
+    og'riyapti dorixona касал шифокор врач касалхона дори иситма оғрияпти дорихона enferm médico malade médecin  doktor hastane`,
+  'Дом и быт': `cleaning dishes laundry repair apartment keys trash putzen aufräumen wäsche wohnung schlüssel müll reparatur pulizi
+    piatti bucato appartamento chiavi spazzatura uyda uyga uydan uyim tozala   ta'mir kvartira kalit axlat уйда уйга уйдан
+    уйим тозала таъмир квартира калит ахлат limpi apartamento ménage appartement temizlik`,
+  'Планы на будущее': `plans future dream someday weekend zukunft traum wochenende irgendwann futuro sogno reja rejam kelajak orzu
+    режа келажак орзу sueño avenir rêve gelecek hayal`,
+  'Технологии': `phone laptop computer internet wifi website update charger iphone android chatgpt handy wlan telefono cellulare
+    portatile telefon noutbuk kompyuter ilova internet telegram телефон ноутбук компьютер илова ordinateur bilgisayar`,
+  'Развлечения': `movie series netflix youtube tiktok games concert music song book party anime serie spiel konzert musik lied buch
+    gioc concerto musica canzon libro festa kino serial o'yin konsert musiqa qo'shiq kitob ziyofat кино сериал ўйин концерт мусиқа
+    қўшиқ китоб película música canción película musique chanson livre dizi şarkı`,
+  'Спорт': `gym workout training running football soccer basketball tennis yoga match fitness fußball laufen palestra allenamento
+    calcio partita mashg'ulot zalga futbol yugur машғулот залга футбол югур gimnasio fútbol entrenamiento  antrenman maç`,
+  'Питомцы': `kitten kitty puppy doggo vet katze  welpe tierarzt gatto gattin cane cagnolin veterinari mushuk kuchuk мушук кучук
+    perro gato chien  kedi köpek`,
+  'Погода': `weather rain raining snow cold sunny windy storm forecast wetter regen schnee kalt heiß sonnig gewitter pioggia piove
+    neve freddo caldo vento temporale ob-havo obhavo yomg'ir sovuq issiq shamol об-ҳаво ёмғир совуқ иссиқ шамол lluvia frío
+    pluie froid hava yağmur soğuk`,
+  'Транспорт и дорога': `driving train subway metro taxi traffic parking uber autobahn fahr zug bahn stau parken macchina treno
+    autobus traffico parcheggi mashina avtobus taksi poyezd tirbandlik машина автобус такси поезд тирбандлик coche tren voiture
+    araba otobüs trafik`,
+  'Мода и красота': `dress clothes shoes sneakers makeup haircut nails perfume outfit kleid klamotten schuhe friseur nägel parfüm
+    vestit scarpe trucco capelli unghie profumo ko'ylak kiyim poyabzal krossovka pardoz sochim manikyur atir кўйлак кийим пойабзал
+    пардоз сочим атир vestido ropa robe vêtements elbise`,
+  'Праздники': `birthday christmas newyear gift present celebrat holiday geburtstag weihnacht silvester neujahr geschenk feier
+    compleanno natale capodanno regal festeggi tug'ilgan bayram yangiyil sovg'a navro'z туғилган байрам совға наврўз cumpleaños
+    navidad anniversaire noël doğum bayram hediye`,
+  'Юмор': `meme joke funny hilarious witz lustig scherzo battuta divertente hazil kulgili мем ҳазил кулгили chiste broma blague drôle
+    şaka komik`,
+};
+for (const [k, v] of Object.entries(TOPICS_INTL)) TOPICS[k] += ' ' + v;
+
 // Эмоции — явные речевые маркеры (не диагноз и не оценка чувств).
 const EMOTIONS = {
   'радость': { re: `рад|рада|ура|класс|классно|супер|круто|кайф${L}*|счастлив${L}*|восторг${L}*|отлично|прекрасно`, emoji: '😊😁😄😃🥳🎉☺🙂' },
@@ -1319,12 +1524,40 @@ const EMOTIONS = {
   'извинения': { re: `прости|простите|извини${L}*|сорри|сори|sorry|виноват${L}*`, emoji: '' },
   'юмор': { re: '', emoji: '😂🤣😹😆' }, // плюс «ахах»-токены
 };
+// Эмоции на других языках: en · de · it · uz · uz-кириллица · es/fr/tr.
+const EMOTIONS_INTL = {
+  'радость': `happy|glad|yay|great|awesome|amazing|so cool|froh|glücklich|freu${L}*|toll|klasse|geil|felice|content[oa]|evviva|` +
+    `fantastic[oa]|xursand${L}*|baxtli|zo'r|ajoyib|хурсанд${L}*|бахтли|зўр|ажойиб|feliz|genial|heureu(?:x|se)|mutlu${L}*|harika`,
+  'любовь': `love|loving|in love|liebe|verliebt|amore|innamorat${L}*|sevaman|sevgi${L}*|севаман|севги${L}*|te quiero|te amo|amor|` +
+    `je t'aime|amour|seviyorum|aşk${L}*`,
+  'нежность': `hugs?|kiss${L}*|cuddl${L}*|xoxo|umarm${L}*|kuss|küss${L}*|kuschel${L}*|schatz${L}*|abbracci${L}*|bacio|baci|coccol${L}*|` +
+    `tesoro|o'paman|quchoqla${L}*|jonim|ўпаман|қучоқла${L}*|жоним|abrazo${L}*|beso${L}*|c[âa]lin${L}*|bisou${L}*|canım|canim`,
+  'поддержка': `you got this|you can do it|i'm here for you|proud of you|don't worry|everything will be (?:ok|okay|fine|alright)|` +
+    `hang in there|du schaffst das|ich bin für dich da|ich bin stolz auf dich|mach dir keine sorgen|alles wird gut|ce la farai|` +
+    `ce la fai|sono qui per te|sono fier[oa] di te|non preoccuparti|andrà tutto bene|uddalaysan|uddalaysiz|xavotir olma|` +
+    `hammasi yaxshi bo'ladi|yoningdaman|faxrlanaman|уддалайсан|хавотир олма|ҳаммаси яхши бўлади|ёнингдаман|фахрланаман|` +
+    `todo va a estar bien|no te preocupes|tout va bien se passer|ne t'inquiète pas|merak etme|her şey yoluna girecek`,
+  'благодарность': `thanks?|thank you|thx|ty|danke${L}*|grazie|rahmat|raxmat|рахмат|раҳмат|tashakkur|ташаккур|gracias|merci|` +
+    `obrigad[oa]|te[şs]ekk[üu]r${L}*`,
+  'удивление': `wow|omg|oh my god|no way|whoa|krass|wahnsinn|boah|davvero|caspita|accidenti|mamma mia|nahotki|rostdanmi|qoyil|` +
+    `наҳотки|ростданми|қойил|en serio|madre m[ií]a|incroyable|vay be|cidden`,
+  'восхищение': `beautiful|gorgeous|stunning|wonderful|incredible|perfect|wunderschön|wunderbar|großartig|fantastisch|hübsch|` +
+    `bellissim${L}*|stupend${L}*|meraviglios${L}*|splendid${L}*|chiroyli|go'zal|чиройли|гўзал|precios[oa]|hermos[oa]|` +
+    `magnifique|superbe|güzel|muhteşem`,
+  'грусть': `sad|crying|unhappy|depressed|heartbroken|traurig|wein(?:e|en)|schade|leider|triste|piango|peccato|purtroppo|` +
+    `xafa${L}*|yig'la${L}*|afsus|хафа${L}*|йиғла${L}*|афсус|llorando|üzgün${L}*|üzüldüm`,
+  'раздражение': `annoying|annoyed|hate|wtf|ugh|pissed|angry|nervt|nervig|genervt|scheiße|scheisse|verdammt|che palle|uffa|` +
+    `che schifo|jahl${L}*|asabim${L}*|bezor${L}*|жаҳл${L}*|асабим${L}*|безор${L}*|me molesta|ça m'énerve|sinir${L}*`,
+  'извинения': `sorry|sry|apologi${L}*|entschuldig${L}*|tut mir leid|verzeih${L}*|scusa${L}*|mi dispiace|kechir${L}*|uzr|кечир${L}*|узр|` +
+    `perd[oó]n|lo siento|d[ée]sol[ée]e?|[öo]z[üu]r`,
+};
+for (const [k, v] of Object.entries(EMOTIONS_INTL)) EMOTIONS[k].re += '|' + v;
 const EMOTION_COLORS = { 'радость': '#FFD23F', 'любовь': '#E0245E', 'нежность': '#FF9EC1', 'поддержка': '#2BB673',
   'благодарность': '#7BC8F6', 'удивление': '#9B5DE5', 'восхищение': '#FF7A00', 'грусть': '#4C6EF5', 'раздражение': '#8B1E3F',
   'извинения': '#A0A0A0', 'юмор': '#DFFF45' };
 
 // Чувствительное содержимое: такие сообщения не попадают в цитаты, воспоминания и викторину.
-const SENSITIVE_RE = /(\+?\d[\d\s\-()]{8,}\d)|([\w.+-]+@[\w-]+\.[\w.]+)|(https?:\/\/|www\.)|(\d{4,})|(?<![а-яё])(парол|пин-?код|код из смс|логин|паспорт|снилс|инн |адрес|улиц|ул\.|проспект|подъезд|домофон|квартир[аы] \d|кв\.? ?\d|cvv|реквизит)/iu;
+const SENSITIVE_RE = /(\+?\d[\d\s\-()]{8,}\d)|([\w.+-]+@[\w-]+\.[\w.]+)|(https?:\/\/|www\.)|(\d{4,})|(?<![а-яё])(парол|пин-?код|код из смс|логин|паспорт|снилс|инн |адрес|улиц|ул\.|проспект|подъезд|домофон|квартир[аы] \d|кв\.? ?\d|cvv|реквизит)|(?<![\p{L}])(password|passwort|kennwort|parol|пароль|pin ?code|pin-?kod|login|passport|reisepass|passaporto|pasport|адрес|address|adresse|indirizzo|manzil|манзил|street|straße|strasse|ko'cha|кўча|iban|codice fiscale|steuer-?id|card number|kartaning raqami|verification code|bestätigungscode|codice di verifica|tasdiqlash kodi|тасдиқлаш коди|contraseña|mot de passe|şifre)/iu;
 
 // Частотный словарь русского языка (топ-12 000 слов, FrequencyWords, MIT) подставляется при сборке.
 const RU_FREQ_TEXT = typeof __RU_FREQ__ === 'string' ? __RU_FREQ__ : '';
@@ -1516,17 +1749,33 @@ function yearsOf(chat) {
 // Один проход по сообщениям → агрегаты. Результат не зависит от оформления: смена цветов, порядка
 // и формата слайдов ничего не пересчитывает.
 
-const STOPWORDS = new Set([...STOPWORDS_BASE, ...INTRO_WORDS, ...INTERJECTIONS].map(norm));
+const STOPWORDS = new Set([...STOPWORDS_BASE, ...STOPWORDS_INTL, ...INTRO_WORDS, ...INTERJECTIONS].map(norm));
 const CUTE_RE = Object.entries(CUTE_WORDS).map(([k, v]) => [k, new RegExp(`^(?:${v})$`, 'u')]);
-const RITUALS_RE = Object.entries(RITUALS).map(([k, v]) => [k, new RegExp(`(?<![а-яёa-z])(?:${v})(?![а-яёa-z])`, 'giu')]);
-const WE = new Set(words('мы нас нам нами наш наша наше наши нашего нашей нашему нашим наших we us our'));
-const I = new Set(words('я меня мне мной мною мой моя мое мои моего моей моему моим моих i me my mine'));
+const RITUALS_RE = Object.entries(RITUALS).map(([k, v]) => [k, new RegExp(`${NL}(?:${v})${NR}`, 'giu')]);
+const WE = new Set(words(`мы нас нам нами наш наша наше наши нашего нашей нашему нашим наших we us our ours wir uns unser unsere unseren
+  noi nostro nostra nostri nostre biz bizni bizga bizning bizda bizdan биз бизни бизга бизнинг бизда nosotros nosotras nuestro nuestra
+  nous notre nos nós nosso nossa bizim bize`));
+const I = new Set(words(`я меня мне мной мною мой моя мое мои моего моей моему моим моих i me my mine ich mich mir mein meine meinen
+  io mio mia miei mie men meni menga mening menda mendan мен мени менга менинг менда мендан yo mí mío mía je moi mon ma mes eu
+  meu minha ben beni bana benim`));
 const CLAUSE_SPLIT = /[.,!?;:\n()…"«»—–]+|\s-\s/u;
 const ERR_CATS = ['слитно/раздельно', 'орфография', 'мягкий знак', 'дефис'];
 const ERROR_SETS = Object.fromEntries(Object.entries(ERROR_WORDS).map(([k, v]) => [k, new Set(v.map(norm))]));
 const FREE = new Set([...LOVE_FREE_WORDS].map(norm));
-const TOPIC_RE = Object.entries(TOPICS).map(([k, v]) => [k, new RegExp(`(?<![а-яa-z])(?:${words(v).map(norm).map(reEsc).join('|')})`, 'u')]);
-const EMO_RE = Object.entries(EMOTIONS).map(([k, v]) => [k, v.re ? new RegExp(`(?<![а-яa-z])(?:${norm(v.re)})(?![а-яa-z])`, 'u') : null, new Set([...(v.emoji || '')])]);
+const RU_WORD = /^[а-яё]+(?:-[а-яё]+)*$/u;
+const TOPIC_RE = Object.entries(TOPICS).map(([k, v]) => [k, new RegExp(`${NL}(?:${words(v).map(norm).map(reEsc).join('|')})`, 'u')]);
+const EMO_RE = Object.entries(EMOTIONS).map(([k, v]) => [k, v.re ? new RegExp(`${NL}(?:${norm(v.re)})${NR}`, 'u') : null, new Set([...(v.emoji || '')])]);
+// Быстрые проверки: словари стали многоязычными и длинными, поэтому сначала одна общая регулярка —
+// если в сообщении нет ни одного слова из словаря, отдельные регулярки не запускаются.
+const anyOf = (list, flags) => new RegExp(list.map(rx => rx.source).join('|'), flags);
+const EMO_ANY = anyOf(EMO_RE.filter(x => x[1]).map(x => x[1]), 'u');
+const RIT_ANY = anyOf(RITUALS_RE.map(x => x[1]), 'iu');
+const LOVE_INTL_ANY = anyOf(LOVE_INTL.flatMap(([, a, b]) => (b ? [a, b] : [a])), 'u');
+// Темы и ласковые слова зависят только от слова, поэтому результат запоминается для каждого слова.
+const TOPIC_CACHE = new Map(), CUTE_CACHE = new Map();
+const memo = (cache, k, f) => { let v = cache.get(k); if (v === undefined) { v = f(k); if (cache.size < 300000) cache.set(k, v); } return v; };
+const topicsOf = t => memo(TOPIC_CACHE, t, w => new Set(TOPIC_RE.filter(([, rx]) => rx.test(w)).map(x => x[0])));
+const cuteOf = t => memo(CUTE_CACHE, t, w => { const x = CUTE_RE.find(([, rx]) => rx.test(w)); return x ? x[0] : null; });
 
 // ── Признания в любви ──
 // kind: 'love' — признание, 'ambiguous' — неоднозначно, 'negated' — отрицание («не люблю»),
@@ -1534,6 +1783,7 @@ const EMO_RE = Object.entries(EMOTIONS).map(([k, v]) => [k, v.re ? new RegExp(`(
 function classifyLove(text) {
   const low = norm(text);
   let love = 0, amb = 0, neg = 0, other = 0;
+  const intl = LOVE_INTL_ANY.test(low);
   for (const sentRaw of low.split(/(?<=[.!?;\n…])/u)) {
     const sent = sentRaw.replace(URL_RE, ' ');
     if (!sent.trim()) continue;
@@ -1541,6 +1791,14 @@ function classifyLove(text) {
     const tk = tokens(sent).map(squeeze);
     for (const m of sent.matchAll(LOVE_EN_RE)) { if (m[1]) neg++; else love++; }
     if (LOVE_PHRASE_RE.test(sent)) { /(?<![а-яa-z])не (влюбл|без ума)/u.test(sent) ? neg++ : love++; }
+    // другие языки: сначала вырезаем отрицания, потом считаем признания
+    const love0 = love;
+    if (intl) for (const [, re, negRe] of LOVE_INTL) {
+      const s2 = negRe ? sent.replace(negRe, () => { neg++; return ' · '; }) : sent;
+      const n = count(s2, re);
+      if (n) { if (q) amb += n; else love += n; }
+    }
+    if (love === love0 && tk.some(w => LOVE_SOLO.has(w)) && tk.every(w => LOVE_SOLO_FREE.has(w))) { if (q) amb++; else love++; }
     for (let i = 0; i < tk.length; i++) {
       if (!LOVE_VERBS.has(tk[i])) continue;
       const before = tk.slice(Math.max(0, i - 2), i);
@@ -1561,7 +1819,7 @@ function classifyLove(text) {
 
 function makeFillers(list) {
   const fl = (list && list.length ? list : FILLERS).map(norm).map(squeeze);
-  return { single: new Set(fl.filter(f => !/\s/.test(f))), multi: fl.filter(f => /\s/.test(f)).map(f => [f, new RegExp(`(?<![а-яa-z-])${reEsc(f)}(?![а-яa-z-])`, 'gu')]) };
+  return { single: new Set(fl.filter(f => !/\s/.test(f))), multi: fl.filter(f => /\s/.test(f)).map(f => [f, new RegExp(`(?<![\\p{L}\\p{N}-])${reEsc(f)}(?![\\p{L}\\p{N}-])`, 'gu')]) };
 }
 
 function makeIgnore(list) {
@@ -1716,15 +1974,17 @@ async function analyze(msgs, names, opt, onProgress) {
     const letters = [...text].filter(c => LETTER.test(c));
     if (letters.length >= 5 && letters.every(isUpper)) P.caps += 1;
     if (letters.length && letters.every(c => !isUpper(c))) P.lower += 1;
-    for (const [rk, rx] of RITUALS_RE) { const n = count(low, rx); if (n) ritualBy[sid].inc(rk, n); }
+    if (RIT_ANY.test(low)) for (const [rk, rx] of RITUALS_RE) { const n = count(low, rx); if (n) ritualBy[sid].inc(rk, n); }
     P.we += toks.filter(t => WE.has(t)).length; P.i += toks.filter(t => I.has(t)).length;
     const lowJ = toks.join(' ');
     for (const g of GREETINGS) if (lowJ === g || lowJ.startsWith(g + ' ')) { greetBy[sid].inc(g); break; }
     if (toks.length <= 3) for (const a of AGREEMENTS) if (lowJ === a || lowJ.startsWith(a + ' ')) { agreeBy[sid].inc(a); break; }
     if (toks[0]) openerBy[sid].inc(toks[0]);
-    for (const [tn, rx] of TOPIC_RE) if (rx.test(lowJ)) { topicBy[sid].inc(tn); M.topics.inc(tn); P.topic_msgs += 1; }
+    const tps = new Set(); for (const t of toks) for (const tn of topicsOf(t)) tps.add(tn);
+    if (tps.size) for (const [tn] of TOPIC_RE) if (tps.has(tn)) { topicBy[sid].inc(tn); M.topics.inc(tn); P.topic_msgs += 1; }
+    const emoText = EMO_ANY.test(lowJ);
     for (const [en, rx, es] of EMO_RE) {
-      if ((rx && rx.test(lowJ)) || em.some(e => es.has(first(e))) || (en === 'юмор' && laughSet.size)) { emoBy[sid].inc(en); M.emos.inc(en); }
+      if ((emoText && rx && rx.test(lowJ)) || em.some(e => es.has(first(e))) || (en === 'юмор' && laughSet.size)) { emoBy[sid].inc(en); M.emos.inc(en); }
     }
     let cuteHit = false;
     const clean = [];
@@ -1732,7 +1992,8 @@ async function analyze(msgs, names, opt, onProgress) {
       if (laughSet.has(t) || LAUGH_TOKEN_RE.test(t)) continue;
       clean.push(t);
       allWordsBy[sid].inc(t);
-      for (const [label, rx] of CUTE_RE) if (rx.test(t)) { cuteBy[sid].inc(label); P.cute += 1; M.cute.inc(sid); cuteHit = true; break; }
+      const label = cuteOf(t);
+      if (label) { cuteBy[sid].inc(label); P.cute += 1; M.cute.inc(sid); cuteHit = true; }
       if (t.length > 1 && !stop.has(t) && !isIgnored(t) && !/^\d+$/.test(t)) { wordsBy[sid].inc(t); M.wordsC.inc(t); }
     }
     if (cuteHit) firstOf('cute', m, k);
@@ -1758,7 +2019,9 @@ async function analyze(msgs, names, opt, onProgress) {
     if (!hidden.has(m.id) && (!longestMsg || toks.length > longestMsg[0])) longestMsg = [toks.length, sid, m.t, text, k];
     // Грамотность (эвристика): ошибки и стиль считаются отдельно.
     const G = grammar[sid];
-    G.words += toks.length;
+    // Грамотность — это проверка русских слов, поэтому делим только на русские слова:
+    // английские, немецкие, узбекские и прочие слова не «разбавляют» и не портят показатель.
+    G.words += toks.filter(t => RU_WORD.test(t)).length;
     for (const t of toks) {
       for (const c of ['слитно/раздельно', 'орфография']) if (ERROR_SETS[c] && ERROR_SETS[c].has(t)) { G.cats.inc(c); G.errors++; G.examples.inc(t); }
       if (NO_SOFT_SIGN_RE.test(t) && !NO_SOFT_SIGN_OK.has(t) && toks.includes('ты')) { G.cats.inc('мягкий знак'); G.errors++; G.examples.inc(t); }
@@ -1964,7 +2227,8 @@ function coupleLanguage(R, lemma) {
   const rows = [];
   for (const [w, ca] of A) {
     const cb = B.g(w);
-    if (ca < 3 || cb < 3 || w.length < 3 || /^[a-z]+$/.test(w)) continue;
+    // частотный словарь есть только для русского: слова на других языках здесь не оцениваются
+    if (ca < 3 || cb < 3 || w.length < 3 || !RU_WORD.test(w) || /[ўқғҳ]/.test(w)) continue;
     const r = ruRank(w) || ruRank(stem(w));
     const rarity = r == null ? 1 : r > 6000 ? 0.6 : r > 3000 ? 0.3 : 0;
     if (!rarity) continue;
@@ -2223,10 +2487,10 @@ function metricMatcher(def) {
     src = terms.map(t => reEsc(norm(t))).join('|');
   } else {
     // слово + любые окончания: «пицца» → «пицц\w*»
-    src = terms.map(t => { t = norm(t); const s = /^[а-я]+$/.test(t) && t.length > 4 ? stem(t) : t; return reEsc(s) + (s !== t || t.length > 4 ? '[а-яa-z]*' : ''); }).join('|');
+    src = terms.map(t => { t = norm(t); const s = /^[а-я]+$/.test(t) && t.length > 4 ? stem(t) : t; return reEsc(s) + (s !== t || t.length > 4 ? '\\p{L}*' : ''); }).join('|');
   }
   let re;
-  try { re = new RegExp(`(?<![а-яa-z0-9])(?:${src})(?![а-яa-z0-9])`, 'giu'); } catch (e) { throw new Error('Ошибка в выражении: ' + e.message); }
+  try { re = new RegExp(`${NL}(?:${src})${NR}`, 'giu'); } catch (e) { throw new Error('Ошибка в выражении: ' + e.message); }
   return text => count(norm(text), re);
 }
 
@@ -2355,7 +2619,8 @@ function generateQuiz(R, opt = {}) {
   for (const s of people) {
     const top = R.wordsBy[s].most(8);
     if (top.length >= 4) {
-      const others = people.filter(x => x !== s).flatMap(x => R.wordsBy[x].most(20).map(y => y[0])).filter(w => !top.slice(0, 3).some(t => t[0] === w));
+      // Варианты-«обманки» — только частые слова без цифр: редкое слово из одного сообщения может оказаться паролем или кодом.
+      const others = people.filter(x => x !== s).flatMap(x => R.wordsBy[x].most(20).filter(y => y[1] >= 3 && !/\d/.test(y[0]) && !SENSITIVE_RE.test(y[0])).map(y => y[0])).filter(w => !top.slice(0, 3).some(t => t[0] === w));
       const pool = others.length >= 3 ? others : top.slice(3).map(x => x[0]);
       add('words', { type: 'choice', q: `Какое слово чаще всего пишет ${nm(s)}?`, ...choiceOptions(r, top[0][0], pool, level), explain: `«${top[0][0]}» — ${fmt(top[0][1])} ${plural(top[0][1], TIMES)} (без служебных слов).` });
     }
@@ -3413,16 +3678,21 @@ const NICKNAMES = words(`бро братан братишк брат брате�
   легенд красотк красавиц красавчик душнил босс шеф дед дедул пупс пупсик котик кот котёнок котенок зай зайк зайчик
   солнц солнышк малыш малышк родн родненьк дорог дорогуш милаш милашк лапочк лапуш чувак чувих старик старушк
   гений умничк умница зверюг тигр звезд звездочк булочк пирожок кис кисуль`);
-const NICK_RE = new RegExp(`(?<![а-яёa-z])(${NICKNAMES.map(reEsc).join('|')})[а-яё]{0,4}(?![а-яёa-z])`, 'giu');
-const SUPPORT_RE = /(?<![а-яё])(держись|ты справишься|у тебя (всё|все) получится|я с тобой|я рядом|я горжусь тобой|горжусь тобой|ты молодец|ты лучш(ая|ий)|обнимаю|обнял[аи]?|не переживай|не расстраивайся|всё будет хорошо|все будет хорошо|верю в тебя|если что[- ]пиши|могу чем[- ]то помочь|чем помочь|выздоравливай|поправляйся|сочувствую)/iu;
-const PLAN_PROPOSE_RE = /(?<![а-яё])(давай (встретимся|увидимся|сходим|погуляем|созвонимся|в )|го (гулять|в |на |встретимся|завтра|сегодня)|пойд[её]м (в|на|гулять)|может (встретимся|увидимся|сходим)|когда (встретимся|увидимся)|встретимся|увидимся (в|на|завтра|сегодня|в выходные))/iu;
-const PLAN_DONE_RE = /(?<![а-яё])(было (круто|классно|здорово|весело|кайфово|офигенно)|спасибо за (вечер|встречу|прогулку|компанию|день)|классно посидели|хорошо посидели|отлично погуляли|рад(а)? был(а)? (видеть|встрече))/iu;
-const MEMORY_RE = /(?<![а-яё])(а помнишь|помнишь,? как|помнишь,? когда|помнишь тот|помнишь ту|вспомнил[аи]?,? как|как тогда)/iu;
-const ADVICE_RE = /(?<![а-яё])(советую|посоветуй|попробуй|рекомендую|лучше (возьми|сделай|напиши|не)|на твоём месте|на твоем месте|как думаешь,? (стоит|лучше))/iu;
-const NEWS_RE = /(?<![а-яё])(прикинь|представляешь|короче,? (сегодня|вчера)|слушай,? (сегодня|вчера)|новость|у меня новости|ты не поверишь)/iu;
+// Обращения на других языках: целое слово (окончания не угадываем, чтобы «bro» не превращался в «broken»).
+const NICKNAMES_INTL = words(`bro bruh brother dude buddy bestie babe sister girlie legend digga dicker bruder kumpel schatz
+  fratello frate amico amica tesoro bello bella do'stim dostim do'stginam jo'ra jora jo'rajon oshna og'ayni ogayni
+  akajon opajon ukajon jigar jigarim jonim azizim дўстим дўстгинам жўра жўражон ошна оғайни акажон опажон укажон
+  жигар жигарим жоним азизим amigo amiga hermano hermana tío mec frérot kanka kanki abla kardeş`);
+const NICK_RE = new RegExp(apos(`${NL}(?:(${NICKNAMES.map(reEsc).join('|')})[а-яё]{0,4}|(${NICKNAMES_INTL.map(reEsc).join('|')})(?:s|z|ie|jon|im|ginam|чик)?)${NR}`), 'giu');
+const SUPPORT_RE = new RegExp(apos(NL + String.raw`(держись|ты справишься|у тебя (всё|все) получится|я с тобой|я рядом|я горжусь тобой|горжусь тобой|ты молодец|ты лучш(ая|ий)|обнимаю|обнял[аи]?|не переживай|не расстраивайся|всё будет хорошо|все будет хорошо|верю в тебя|если что[- ]пиши|могу чем[- ]то помочь|чем помочь|выздоравливай|поправляйся|сочувствую|you got this|you can do it|i'm here for you|i'm with you|proud of you|don't worry|everything will be (?:ok|okay|fine|alright)|hang in there|get well soon|feel better soon|du schaffst das|ich bin für dich da|ich bin stolz auf dich|mach dir keine sorgen|alles wird gut|gute besserung|ce la farai|ce la fai|sono qui per te|sono con te|sono fier[oa] di te|non preoccuparti|andrà tutto bene|guarisci presto|uddalaysan|uddalaysiz|xavotir olma|tashvishlanma|hammasi yaxshi bo'ladi|men yoningdaman|men sen bilanman|faxrlanaman|tuzalib ket|уддалайсан|уддалайсиз|хавотир олма|ташвишланма|ҳаммаси яхши бўлади|ёнингдаман|фахрланаман|тузалиб кет|todo va a estar bien|no te preocupes|ánimo|ne t'inquiète pas|ça va aller|geçmiş olsun|merak etme)`), 'iu');
+const PLAN_PROPOSE_RE = new RegExp(apos(NL + String.raw`(давай (встретимся|увидимся|сходим|погуляем|созвонимся|в )|го (гулять|в |на |встретимся|завтра|сегодня)|пойд[её]м (в|на|гулять)|может (встретимся|увидимся|сходим)|когда (встретимся|увидимся)|встретимся|увидимся (в|на|завтра|сегодня|в выходные)|let's meet|wanna (?:meet|hang out|grab)|let's (?:go|hang out|grab|get)|when can we meet|see you (?:tomorrow|tonight|soon|on)|treffen wir uns|lass uns (?:treffen|was machen|rausgehen)|wollen wir (?:uns treffen|was)|sehen wir uns|ci vediamo|vediamoci|usciamo|ci sentiamo|uchrashamiz|uchrashaylik|ko'rishamiz|chiqamizmi|boramizmi|учрашамиз|учрашайлик|кўришамиз|чиқамизми|борамизми|nos vemos|quedamos|on se voit|görüşelim|buluşalım)`), 'iu');
+const PLAN_DONE_RE = new RegExp(apos(NL + String.raw`(было (круто|классно|здорово|весело|кайфово|офигенно)|спасибо за (вечер|встречу|прогулку|компанию|день)|классно посидели|хорошо посидели|отлично погуляли|рад(а)? был(а)? (видеть|встрече)|it was (?:great|fun|amazing|nice|lovely|awesome)|thanks for (?:tonight|today|the evening|coming)|had a great time|good to see you|es war (?:schön|toll|super|lustig)|danke für (?:den abend|heute)|schön dich (?:zu sehen|gesehen zu haben)|è stato (?:bello|fantastico|divertente)|grazie per (?:la serata|oggi)|bello vederti|zo'r bo'ldi|yaxshi o'tirdik|ko'rganimdan xursandman|зўр бўлди|яхши ўтирдик|кўрганимдан хурсандман|lo pasamos genial|c'était (?:super|génial)|çok güzeldi)`), 'iu');
+const MEMORY_RE = new RegExp(apos(NL + String.raw`(а помнишь|помнишь,? как|помнишь,? когда|помнишь тот|помнишь ту|вспомнил[аи]?,? как|как тогда|remember when|do you remember|remember that time|weißt du noch|erinnerst du dich|ti ricordi|ricordi quando|esingdami|eslaysanmi|esingdan chiqmaydi|эсингдами|эслайсанми|te acuerdas|tu te souviens|hatırlıyor musun)`), 'iu');
+const ADVICE_RE = new RegExp(apos(NL + String.raw`(советую|посоветуй|попробуй|рекомендую|лучше (возьми|сделай|напиши|не)|на твоём месте|на твоем месте|как думаешь,? (стоит|лучше)|i recommend|you should|if i were you|what do you think i should|ich empfehle|du solltest|probier mal|an deiner stelle|ti consiglio|dovresti|prova a|al posto tuo|maslahat ber|maslahat beraman|tavsiya qilaman|sinab ko'r|маслаҳат бер|тавсия қиламан|синаб кўр|te recomiendo|deberías|je te conseille|tavsiye ederim)`), 'iu');
+const NEWS_RE = new RegExp(apos(NL + String.raw`(прикинь|представляешь|короче,? (сегодня|вчера)|слушай,? (сегодня|вчера)|новость|у меня новости|ты не поверишь|guess what|you won't believe|i have news|big news|did you hear|rate mal|stell dir vor|du wirst es nicht glauben|indovina|non ci crederai|ho una notizia|bilasanmi|bilasizmi|yangilik bor|ishonmaysan|биласанми|биласизми|янгилик бор|ишонмайсан|adivina|tu sais quoi|biliyor musun)`), 'iu');
 
-const CARE_RE = /(?<![а-яё])(поел[аи]?\?|ты поел|покушал[аи]?|оденься теплее|одевайся теплее|как здоровье|как самочувствие|как себя чувствуешь|позвони (мне|маме|папе)|не болей|береги себя|ты дома\?|дошл[аи]\?|доехал[аи]?\?|напиши,? как (доедешь|дойдешь|дойдёшь))/iu;
-const GREET_RE = /(?<![а-яё])(с днём рождения|с днем рождения|с др\b|с праздником|с новым годом|с рождеством|с 8 марта|с 23 февраля|с юбилеем|с годовщиной)/iu;
+const CARE_RE = new RegExp(apos(NL + String.raw`(поел[аи]?\?|ты поел|покушал[аи]?|оденься теплее|одевайся теплее|как здоровье|как самочувствие|как себя чувствуешь|позвони (мне|маме|папе)|не болей|береги себя|ты дома\?|дошл[аи]\?|доехал[аи]?\?|напиши,? как (доедешь|дойдешь|дойдёшь)|did you eat|have you eaten|did you get home|are you home\?|text me when you get|take care|how are you feeling|dress warm|hast du (?:schon )?gegessen|bist du (?:gut )?(?:zuhause|angekommen)|pass auf dich auf|schreib mir,? wenn|hai mangiato|sei arrivat[oa]|sei a casa\?|stai attent[oa]|copriti|ovqatlandingmi|ovqat yedingmi|yetib keldingmi|uydamisan|o'zingni ehtiyot qil|ehtiyot bo'l|овқатландингми|етиб келдингми|уйдамисан|эҳтиёт бўл|ўзингни эҳтиёт қил|comiste|llegaste|cuídate|t'as mangé|prends soin de toi|yemek yedin mi|kendine iyi bak)`), 'iu');
+const GREET_RE = new RegExp(apos(NL + String.raw`(с днём рождения|с днем рождения|с др(?![\p{L}])|с праздником|с новым годом|с рождеством|с 8 марта|с 23 февраля|с юбилеем|с годовщиной|happy birthday|hbd|merry christmas|happy new year|happy anniversary|happy holidays|alles gute zum geburtstag|frohe weihnachten|frohes neues|guten rutsch|buon compleanno|buon natale|buon anno|felice anno nuovo|tug'ilgan kuning(?:iz)? bilan|yangi yil(?:ingiz)? bilan|bayram(?:ingiz)? bilan|туғилган кунинг(?:из)? билан|янги йил(?:ингиз)? билан|байрам(?:ингиз)? билан|feliz cumpleaños|feliz navidad|joyeux anniversaire|joyeux noël|bonne année|doğum günün kutlu olsun|iyi bayramlar|mutlu yıllar)`), 'iu');
 function countBy(msgs, re) { const c = new Counter(); for (const m of msgs) if (re.test(m.text)) c.inc(m.sid); return c; }
 
 // Окно анализа (дни) из R; сообщения без служебных и репостов
@@ -3524,7 +3794,7 @@ function groupStats(msgs, opt = {}) {
     p.emoji += emojis(m.text).length;
     if (m.text.length > p.longest) p.longest = m.text.length;
     if (!prev || prev.cv !== m.cv || m.t - prev.t > (opt.gapMinutes || 60) * 60000) p.starts++;
-    for (const x of m.text.matchAll(NICK_RE)) p.nick.inc(norm(x[1]));
+    for (const x of m.text.matchAll(NICK_RE)) p.nick.inc(norm(x[1] || x[2]));
     if (m.reply != null) { const t = byUid.get(m.reply); if (t && t.sid !== m.sid) { p.repliesGave++; get(t.sid).repliesGot++; } }
     if (m.react) { p.reactGot += m.react.length; }
     prev = m;
@@ -3549,7 +3819,7 @@ function friendship(msgs, R) {
   for (const m of msgs) {
     const y = dYear(m.day);
     for (const x of m.text.matchAll(NICK_RE)) {
-      const k = norm(x[1]), form = norm(x[0]).replace(/[^а-яa-z-]/g, '');
+      const k = norm(x[1] || x[2]), form = norm(x[0]).replace(/[^\p{L}'-]/gu, '');
       if (isIg(form) || isIg(k)) continue;
       if (!forms.has(k)) forms.set(k, new Counter()); forms.get(k).inc(form);
       const w = k;
@@ -3645,6 +3915,8 @@ function buildSocial(S, parsed, R, cfg = {}) {
 // Формулы описаны в docs/formulas.md; формулировки дружелюбные, без оценок характера.
 
 const PER = (a, b) => (b ? a / b : 0);
+const NOM_RIT = Object.fromEntries([['thanks', 'спасибо'], ['sorry', 'прости'], ['morning', 'доброе утро'], ['night', 'спокойной ночи']]
+  .map(([k, r]) => [k, new RegExp(`${NL}(?:${RITUALS[r]})${NR}`, 'iu')]));
 const NOMS = [
   ['chatterbox', 'Голос чата', 'больше всех сообщений', p => p.msgs, v => fmt(v) + ' сообщ.'],
   ['wordsmith', 'Мастер слова', 'больше всех слов', p => p.words, v => fmt(v) + ' слов'],
@@ -3705,10 +3977,12 @@ function nominations(parsed, R, social, hidden = []) {
     if (tx.length >= 6 && /\p{Lu}/u.test(tx) && tx === tx.toUpperCase() && /\p{L}{3}/u.test(tx)) x.caps.inc(s);
     x.excl.inc(s, count(tx, /!/g)); x.dots.inc(s, count(tx, /\.\.\.|…/g)); x.brk.inc(s, count(tx, SMILE_BRACKET_RE));
     if (MEMORY_RE.test(tx)) x.mem.inc(s);
-    if (/(?<![а-яё])(спасибо|спасиб|благодарю|спс|thanks?)(?![а-яё])/iu.test(tx)) x.thanks.inc(s);
-    if (/(?<![а-яё])(прости|извини|извиняюсь|сорри|sorry)/iu.test(tx)) x.sorry.inc(s);
-    if (/(?<![а-яё])(доброе утро|доброго утра|утречко)/iu.test(tx)) x.morning.inc(s);
-    if (/(?<![а-яё])(спокойной ночи|споки|сладких снов|добрых снов)/iu.test(tx)) x.night.inc(s);
+    // «спасибо», «прости», «доброе утро», «спокойной ночи» — на всех языках словаря ритуалов
+    const lowTx = norm(tx);
+    if (NOM_RIT.thanks.test(lowTx)) x.thanks.inc(s);
+    if (NOM_RIT.sorry.test(lowTx)) x.sorry.inc(s);
+    if (NOM_RIT.morning.test(lowTx)) x.morning.inc(s);
+    if (NOM_RIT.night.test(lowTx)) x.night.inc(s);
     if (m.edited) x.edited.inc(s);
     if (!vocab.has(s)) vocab.set(s, new Set()); const vs = vocab.get(s); for (const w of m.toks) if (vs.size < 200000) vs.add(w);
     if (!months.has(s)) months.set(s, new Set()); months.get(s).add(monthKey(m.day));

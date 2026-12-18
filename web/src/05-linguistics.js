@@ -93,7 +93,8 @@ function coupleLanguage(R, lemma) {
   const rows = [];
   for (const [w, ca] of A) {
     const cb = B.g(w);
-    if (ca < 3 || cb < 3 || w.length < 3 || /^[a-z]+$/.test(w)) continue;
+    // частотный словарь есть только для русского: слова на других языках здесь не оцениваются
+    if (ca < 3 || cb < 3 || w.length < 3 || !RU_WORD.test(w) || /[ўқғҳ]/.test(w)) continue;
     const r = ruRank(w) || ruRank(stem(w));
     const rarity = r == null ? 1 : r > 6000 ? 0.6 : r > 3000 ? 0.3 : 0;
     if (!rarity) continue;

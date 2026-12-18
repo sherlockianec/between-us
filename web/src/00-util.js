@@ -67,16 +67,27 @@ const mkShort = k => MON[k % 12];
 
 // ── текст ──
 const URL_RE = /https?:\/\/\S+|www\.\S+/giu;
-const WORD_RE = /[a-zа-яё0-9]+(?:[-'][a-zа-яё0-9]+)*/giu;
+// Слова на любом языке: латиница с диакритикой (ä ö ü ß à è é ì ò ù ç ñ ş ı), кириллица (в том числе узбекские ў қ ғ ҳ).
+// Апострофы внутри слова (узбекские oʻ/gʻ — ʻ ʼ ‘ ’ `, английское don't, итальянское t'amo) слово не разрывают.
+// Комбинируемые ударения/точки (U+0300–036F) входят в слово, а невидимый селектор эмодзи (❤️ = ❤ + U+FE0F) — нет.
+const WORD_RE = /[\p{L}\p{N}][\p{L}\p{N}\u0300-\u036f]*(?:[-'ʻʼ‘’`][\p{L}\p{N}][\p{L}\p{N}\u0300-\u036f]*)*/gu;
+// Буква любого алфавита — для границ слов в регулярках словарей (раньше было [а-яa-z]).
+const NL = '(?<![\\p{L}\\p{N}\\u0300-\\u036f])', NR = '(?![\\p{L}\\p{N}\\u0300-\\u036f])';
+// В исходном (не нормализованном) тексте апостроф бывает любым: oʻ, o‘, o', o` — в шаблоне «'» значит любой из них.
+const apos = src => src.replace(/'/g, "['ʻʼ‘’`]");
 const SMILE_BRACKET_RE = /(?<![(:;=8xх])\)+|[:;=]-?\)+|\(:/gu;
 const SAD_BRACKET_RE = /(?<![):;=8])\({2,}|[:;=]-?\(+/gu;
 const EMOJI_RE = /\p{Regional_Indicator}{2}|\p{Extended_Pictographic}[\u{FE0F}\u{1F3FB}-\u{1F3FF}]?(?:\u200D\p{Extended_Pictographic}\u{FE0F}?)*/gu;
 const NOT_EMOJI = new Set(['©', '®', '™', '‼', '⁉', 'ℹ', '↔', '↕', '〰', '〽']);
+// Смех на разных языках: ахах/хаха (ru), haha/hehe/hihi/ahah (en, de, it), xaxa/ҳаҳа (uz), jaja/jeje (es), mdr/ptdr (fr), kkkk (pt).
 const LAUGH_TOKEN_RE = new RegExp('^(?:(?=[ах]*ах)(?=[ах]*ха)[ах]{4,}|(?:х[еэ]){2,}х?|(?:х[иы]){2,}х?|(?:ha|ah){2,}h?|' +
-  '(?:he){2,}|лол|lol|lmao|ору|ржу|ржака|ржунимагу|хд|xd|кек|пх[ах]{2,}|пхпх[пх]*|бгг+|гыгы[гы]*|ахах[ах]*|хаха[ха]*|ха{3,}|а{1,}х{2,}[ах]*)$', 'u');
-const norm = s => s.toLowerCase().replace(/ё/g, 'е');
-// «люблююю» → «люблю», «ооочень» → «очень»: 3+ одинаковых буквы подряд сжимаются до одной.
-const squeeze = w => w.replace(/([а-яa-z])\1{2,}/gu, '$1');
+  '(?:he){2,}|(?:hi){2,}h?|(?:xa|ax){2,}x?|(?:ҳа|аҳ){2,}ҳ?|(?:ja|aj){2,}j?|(?:je){3,}|lmfao|rofl|mdr|ptdr|kkkk+|' +
+  'лол|lol|lmao|ору|ржу|ржака|ржунимагу|хд|xd|кек|пх[ах]{2,}|пхпх[пх]*|бгг+|гыгы[гы]*|ахах[ах]*|хаха[ха]*|ха{3,}|а{1,}х{2,}[ах]*)$', 'u');
+// Нормализация: нижний регистр, «ё» → «е», все виды апострофа (oʻzbek, o‘zbek, o`zbek, don’t) → обычный «'».
+const NORM_NEED = /[ё\u0300-\u036f\u02bb\u02bc\u2018\u2019`]/u;
+const norm = s => { s = s.toLowerCase(); return NORM_NEED.test(s) ? s.normalize('NFC').replace(/ё/g, 'е').replace(/[ʻʼ‘’`]/g, "'") : s; };
+// «люблююю» → «люблю», «ооочень» → «очень», «sooo» → «so»: 3+ одинаковых буквы подряд сжимаются до одной.
+const squeeze = w => w.replace(/(\p{L})\1{2,}/gu, '$1');
 const tokens = text => (text.match(WORD_RE) || []).map(norm);
 const median = a => { if (!a.length) return null; const s = Float64Array.from(a).sort(); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const mean = a => a.length ? sum(a) / a.length : 0;
