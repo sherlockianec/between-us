@@ -33,15 +33,15 @@ const uzFoldLat = w => w.replace(/o'|[óòŏôöō]/g, 'o').replace(/g'|ğ/g, 'g
 const uzFoldCyr = w => w.replace(/ў/g, 'у').replace(/қ/g, 'к').replace(/ғ/g, 'г').replace(/ҳ/g, 'х').replace(/э/g, 'е').replace(/ъ/g, '');
 
 const FREQ_LISTS = typeof __FREQ__ === 'object' && __FREQ__ ? __FREQ__ : {};
+// Для определения языка хватает самых частых слов; длинный хвост списков только размывает голоса.
+const LANG_TOP = { ru: 6000, en: 3000, de: 3000, it: 3000, es: 3000, fr: 3000, pt: 3000, tr: 3000, kk: 1500 };
 let LANG_DICT = null; // слово → [[язык, место в частотном списке]]; строится при первом обращении
 function langDict() {
   if (LANG_DICT) return LANG_DICT;
   const exact = new Map(), uzLat = new Map(), uzCyr = new Map(), uzApos = new Set();
   const add = (w, l, rank) => { if (!w || w.includes(' ') || w.startsWith('-')) return; const a = exact.get(w); if (!a) exact.set(w, [[l, rank]]); else if (!a.some(x => x[0] === l)) a.push([l, rank]); };
-  // Для определения языка хватает самых частых слов; длинный хвост списков только размывает голоса.
-  const TOP = { en: 3000, de: 3000, it: 3000, es: 3000, fr: 3000, pt: 3000, tr: 3000, kk: 1500 };
-  RU_FREQ_TEXT.split('\n').slice(0, 6000).forEach((w, i) => add(norm(w.trim()), 'ru', i + 1));
-  for (const [l, n] of Object.entries(TOP)) (FREQ_LISTS[l] || '').split('\n').slice(0, n).forEach((w, i) => add(norm(w.trim()), l, i + 1));
+  RU_FREQ_TEXT.split('\n').slice(0, LANG_TOP.ru).forEach((w, i) => add(norm(w.trim()), 'ru', i + 1));
+  for (const [l, n] of Object.entries(LANG_TOP)) if (l !== 'ru') (FREQ_LISTS[l] || '').split('\n').slice(0, n).forEach((w, i) => add(norm(w.trim()), l, i + 1));
   (FREQ_LISTS['ru-latn'] || '').split('\n').forEach((w, i) => add(norm(w.trim()), 'ru-latn', i + 1));
   (FREQ_LISTS.uz || '').split('\n').forEach((raw, i) => {
     const w = norm(raw.trim()); if (!w || w.includes(' ') || w.startsWith('-')) return;
@@ -117,9 +117,16 @@ function detectLang(toks) {
   let bi = -1, bs = 0, ss = 0;
   for (let i = 0; i < LANG_SC.length; i++) { const v = LANG_SC[i]; if (v > bs) { ss = bs; bs = v; bi = i; } else if (v > ss) ss = v; }
   if (bs < 0.9) return LANG_UND;
-  // смешанное сообщение — у второго языка тоже есть хотя бы одно уверенное словарное слово
-  const langs = [];
-  for (let i = 0; i < LANG_SC.length; i++) if (LANG_WS[i] >= 0.9 && LANG_SC[i] >= bs * 0.25) langs.push(i);
+  // смешанное сообщение — у второго языка тоже есть хотя бы одно уверенное словарное слово,
+  // причём такое, которого нет в словаре основного языка: «у» и «минут» есть и в узбекском,
+  // но «у меня созвон через пять минут» — не смесь русского с узбекским.
+  const langs = [bi];
+  for (let i = 0; i < LANG_SC.length; i++) if (i !== bi && LANG_WS[i] >= 0.9 && LANG_SC[i] >= bs * 0.25) {
+    const li = LANG_LIST[i], lb = LANG_LIST[bi];
+    let own = 0;
+    for (const t of toks) { const v = tokenVotes(t); if (v.some(x => x[0] === lb && x[2])) continue; for (const [l, w, word] of v) if (l === li && word) own += w; }
+    if (own >= 0.75) langs.push(i);
+  }
   // одно-два неоднозначных слова без отрыва («no», «da») — язык не определить
   if (ss >= bs * 0.85 && langs.length < 2) return LANG_UND;
   langs.sort((x, y) => LANG_SC[y] - LANG_SC[x]);

@@ -1,0 +1,2157 @@
+[
+ {
+  "text": "я тебя люблю",
+  "toks": [
+   "я",
+   "тебя",
+   "люблю"
+  ],
+  "love": {
+   "kind": "love",
+   "occ": 1,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": {
+    "ru": 1
+   }
+  },
+  "cute": [
+   null,
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "ru",
+   "langs": [
+    "ru"
+   ]
+  }
+ },
+ {
+  "text": "Люблю тебя!",
+  "toks": [
+   "люблю",
+   "тебя"
+  ],
+  "love": {
+   "kind": "love",
+   "occ": 1,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": {
+    "ru": 1
+   }
+  },
+  "cute": [
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "ru",
+   "langs": [
+    "ru"
+   ]
+  }
+ },
+ {
+  "text": "Я не люблю это",
+  "toks": [
+   "я",
+   "не",
+   "люблю",
+   "это"
+  ],
+  "love": {
+   "kind": "negated",
+   "occ": 0,
+   "amb": 0,
+   "neg": 1,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   null,
+   null,
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "ru",
+   "langs": [
+    "ru"
+   ]
+  }
+ },
+ {
+  "text": "люблю ли я тебя",
+  "toks": [
+   "люблю",
+   "ли",
+   "я",
+   "тебя"
+  ],
+  "love": {
+   "kind": "ambiguous",
+   "occ": 0,
+   "amb": 1,
+   "neg": 0,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   null,
+   null,
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "ru",
+   "langs": [
+    "ru"
+   ]
+  }
+ },
+ {
+  "text": "Люблю пиццу",
+  "toks": [
+   "люблю",
+   "пиццу"
+  ],
+  "love": {
+   "kind": "other",
+   "occ": 0,
+   "amb": 0,
+   "neg": 0,
+   "other": 1,
+   "langs": null
+  },
+  "cute": [
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "ru",
+   "langs": [
+    "ru"
+   ]
+  }
+ },
+ {
+  "text": "люблююю тебяяя",
+  "toks": [
+   "люблю",
+   "тебя"
+  ],
+  "love": {
+   "kind": "love",
+   "occ": 1,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": {
+    "ru": 1
+   }
+  },
+  "cute": [
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "ru",
+   "langs": [
+    "ru"
+   ]
+  }
+ },
+ {
+  "text": "лублю тибя",
+  "toks": [
+   "лублю",
+   "тибя"
+  ],
+  "love": {
+   "kind": "love",
+   "occ": 1,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": {
+    "ru": 1
+   }
+  },
+  "cute": [
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "und",
+   "langs": []
+  }
+ },
+ {
+  "text": "i love you",
+  "toks": [
+   "i",
+   "love",
+   "you"
+  ],
+  "love": {
+   "kind": "love",
+   "occ": 1,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": {
+    "en": 1
+   }
+  },
+  "cute": [
+   null,
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "en",
+   "langs": [
+    "en"
+   ]
+  }
+ },
+ {
+  "text": "i don't love you",
+  "toks": [
+   "i",
+   "don't",
+   "love",
+   "you"
+  ],
+  "love": {
+   "kind": "negated",
+   "occ": 0,
+   "amb": 0,
+   "neg": 1,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   null,
+   null,
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "en",
+   "langs": [
+    "en"
+   ]
+  }
+ },
+ {
+  "text": "I love pizza",
+  "toks": [
+   "i",
+   "love",
+   "pizza"
+  ],
+  "love": {
+   "kind": null,
+   "occ": 0,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   null,
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "en",
+   "langs": [
+    "en"
+   ]
+  }
+ },
+ {
+  "text": "ily",
+  "toks": [
+   "ily"
+  ],
+  "love": {
+   "kind": "love",
+   "occ": 1,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": {
+    "en": 1
+   }
+  },
+  "cute": [
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "und",
+   "langs": []
+  }
+ },
+ {
+  "text": "i luv u sooo much",
+  "toks": [
+   "i",
+   "luv",
+   "u",
+   "so",
+   "much"
+  ],
+  "love": {
+   "kind": "love",
+   "occ": 1,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": {
+    "en": 1
+   }
+  },
+  "cute": [
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "en",
+   "langs": [
+    "en",
+    "uz-latn"
+   ]
+  }
+ },
+ {
+  "text": "love you babe",
+  "toks": [
+   "love",
+   "you",
+   "babe"
+  ],
+  "love": {
+   "kind": "love",
+   "occ": 1,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": {
+    "en": 1
+   }
+  },
+  "cute": [
+   null,
+   null,
+   "детка"
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "en",
+   "langs": [
+    "en"
+   ]
+  }
+ },
+ {
+  "text": "ich liebe dich",
+  "toks": [
+   "ich",
+   "liebe",
+   "dich"
+  ],
+  "love": {
+   "kind": "love",
+   "occ": 1,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": {
+    "de": 1
+   }
+  },
+  "cute": [
+   null,
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "de",
+   "langs": [
+    "de"
+   ]
+  }
+ },
+ {
+  "text": "ich liebe dich nicht",
+  "toks": [
+   "ich",
+   "liebe",
+   "dich",
+   "nicht"
+  ],
+  "love": {
+   "kind": "negated",
+   "occ": 0,
+   "amb": 0,
+   "neg": 1,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   null,
+   null,
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "de",
+   "langs": [
+    "de"
+   ]
+  }
+ },
+ {
+  "text": "hdgdl",
+  "toks": [
+   "hdgdl"
+  ],
+  "love": {
+   "kind": "love",
+   "occ": 1,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": {
+    "de": 1
+   }
+  },
+  "cute": [
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "und",
+   "langs": []
+  }
+ },
+ {
+  "text": "ti amo",
+  "toks": [
+   "ti",
+   "amo"
+  ],
+  "love": {
+   "kind": "love",
+   "occ": 1,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": {
+    "it": 1
+   }
+  },
+  "cute": [
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "it",
+   "langs": [
+    "it"
+   ]
+  }
+ },
+ {
+  "text": "ti voglio bene",
+  "toks": [
+   "ti",
+   "voglio",
+   "bene"
+  ],
+  "love": {
+   "kind": "love",
+   "occ": 1,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": {
+    "it": 1
+   }
+  },
+  "cute": [
+   null,
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "it",
+   "langs": [
+    "it"
+   ]
+  }
+ },
+ {
+  "text": "tvb",
+  "toks": [
+   "tvb"
+  ],
+  "love": {
+   "kind": "love",
+   "occ": 1,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": {
+    "it": 1
+   }
+  },
+  "cute": [
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "und",
+   "langs": []
+  }
+ },
+ {
+  "text": "te quiero",
+  "toks": [
+   "te",
+   "quiero"
+  ],
+  "love": {
+   "kind": "love",
+   "occ": 1,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": {
+    "es": 1
+   }
+  },
+  "cute": [
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "es",
+   "langs": [
+    "es"
+   ]
+  }
+ },
+ {
+  "text": "te amo mucho",
+  "toks": [
+   "te",
+   "amo",
+   "mucho"
+  ],
+  "love": {
+   "kind": "love",
+   "occ": 1,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": {
+    "es": 1
+   }
+  },
+  "cute": [
+   null,
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "es",
+   "langs": [
+    "es"
+   ]
+  }
+ },
+ {
+  "text": "je t'aime",
+  "toks": [
+   "je",
+   "t'aime"
+  ],
+  "love": {
+   "kind": "love",
+   "occ": 1,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": {
+    "fr": 1
+   }
+  },
+  "cute": [
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "fr",
+   "langs": [
+    "fr"
+   ]
+  }
+ },
+ {
+  "text": "jtm",
+  "toks": [
+   "jtm"
+  ],
+  "love": {
+   "kind": "love",
+   "occ": 1,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": {
+    "fr": 1
+   }
+  },
+  "cute": [
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "und",
+   "langs": []
+  }
+ },
+ {
+  "text": "seni seviyorum",
+  "toks": [
+   "seni",
+   "seviyorum"
+  ],
+  "love": {
+   "kind": "love",
+   "occ": 1,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": {
+    "tr": 1
+   }
+  },
+  "cute": [
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "tr",
+   "langs": [
+    "tr"
+   ]
+  }
+ },
+ {
+  "text": "seviyorum",
+  "toks": [
+   "seviyorum"
+  ],
+  "love": {
+   "kind": "love",
+   "occ": 1,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": {
+    "tr": 1
+   }
+  },
+  "cute": [
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "tr",
+   "langs": [
+    "tr"
+   ]
+  }
+ },
+ {
+  "text": "men seni sevaman",
+  "toks": [
+   "men",
+   "seni",
+   "sevaman"
+  ],
+  "love": {
+   "kind": "love",
+   "occ": 1,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": {
+    "uz": 1
+   }
+  },
+  "cute": [
+   null,
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "uz-latn",
+   "langs": [
+    "uz-latn"
+   ]
+  }
+ },
+ {
+  "text": "seni sevmayman",
+  "toks": [
+   "seni",
+   "sevmayman"
+  ],
+  "love": {
+   "kind": "negated",
+   "occ": 0,
+   "amb": 0,
+   "neg": 1,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "und",
+   "langs": []
+  }
+ },
+ {
+  "text": "seni juda yaxshi koʻraman",
+  "toks": [
+   "seni",
+   "juda",
+   "yaxshi",
+   "ko'raman"
+  ],
+  "love": {
+   "kind": "love",
+   "occ": 1,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": {
+    "uz": 1
+   }
+  },
+  "cute": [
+   null,
+   null,
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "uz-latn",
+   "langs": [
+    "uz-latn"
+   ]
+  }
+ },
+ {
+  "text": "yaxshi koraman",
+  "toks": [
+   "yaxshi",
+   "koraman"
+  ],
+  "love": {
+   "kind": "love",
+   "occ": 1,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": {
+    "uz": 1
+   }
+  },
+  "cute": [
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "uz-latn",
+   "langs": [
+    "uz-latn"
+   ]
+  }
+ },
+ {
+  "text": "sevamaaan",
+  "toks": [
+   "sevaman"
+  ],
+  "love": {
+   "kind": "love",
+   "occ": 1,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": {
+    "uz": 1
+   }
+  },
+  "cute": [
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "uz-latn",
+   "langs": [
+    "uz-latn"
+   ]
+  }
+ },
+ {
+  "text": "сени севаман",
+  "toks": [
+   "сени",
+   "севаман"
+  ],
+  "love": {
+   "kind": "love",
+   "occ": 1,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": {
+    "uz": 1
+   }
+  },
+  "cute": [
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "uz-cyrl",
+   "langs": [
+    "uz-cyrl"
+   ]
+  }
+ },
+ {
+  "text": "сени яхши кўраман",
+  "toks": [
+   "сени",
+   "яхши",
+   "кўраман"
+  ],
+  "love": {
+   "kind": "love",
+   "occ": 1,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": {
+    "uz": 1
+   }
+  },
+  "cute": [
+   null,
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "uz-cyrl",
+   "langs": [
+    "uz-cyrl"
+   ]
+  }
+ },
+ {
+  "text": "sevasanmi?",
+  "toks": [
+   "sevasanmi"
+  ],
+  "love": {
+   "kind": null,
+   "occ": 0,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "und",
+   "langs": []
+  }
+ },
+ {
+  "text": "pitsani yaxshi koʻraman",
+  "toks": [
+   "pitsani",
+   "yaxshi",
+   "ko'raman"
+  ],
+  "love": {
+   "kind": null,
+   "occ": 0,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   null,
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "uz-latn",
+   "langs": [
+    "uz-latn"
+   ]
+  }
+ },
+ {
+  "text": "men ham",
+  "toks": [
+   "men",
+   "ham"
+  ],
+  "love": {
+   "kind": null,
+   "occ": 0,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "uz-latn",
+   "langs": [
+    "uz-latn"
+   ]
+  }
+ },
+ {
+  "text": "143",
+  "toks": [
+   "143"
+  ],
+  "love": {
+   "kind": "love",
+   "occ": 1,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": {
+    "en": 1
+   }
+  },
+  "cute": [
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "und",
+   "langs": []
+  }
+ },
+ {
+  "text": "jonim, i love you",
+  "toks": [
+   "jonim",
+   "i",
+   "love",
+   "you"
+  ],
+  "love": {
+   "kind": "love",
+   "occ": 1,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": {
+    "en": 1
+   }
+  },
+  "cute": [
+   "jonim",
+   null,
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "en",
+   "langs": [
+    "en",
+    "uz-latn"
+   ]
+  }
+ },
+ {
+  "text": "Привет, jonim! Как дела, azizim?",
+  "toks": [
+   "привет",
+   "jonim",
+   "как",
+   "дела",
+   "azizim"
+  ],
+  "love": {
+   "kind": null,
+   "occ": 0,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   null,
+   "jonim",
+   null,
+   null,
+   "azizim"
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "ru",
+   "langs": [
+    "ru",
+    "uz-latn"
+   ]
+  }
+ },
+ {
+  "text": "gullar malikasi",
+  "toks": [
+   "gullar",
+   "malikasi"
+  ],
+  "love": {
+   "kind": null,
+   "occ": 0,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   null,
+   null
+  ],
+  "phrases": [
+   "gullar malikasi"
+  ],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "uz-latn",
+   "langs": [
+    "uz-latn"
+   ]
+  }
+ },
+ {
+  "text": "hayotim bogʻining sarvi ravoni",
+  "toks": [
+   "hayotim",
+   "bog'ining",
+   "sarvi",
+   "ravoni"
+  ],
+  "love": {
+   "kind": null,
+   "occ": 0,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   "hayotim",
+   null,
+   null,
+   null
+  ],
+  "phrases": [
+   "hayotim bog'ining sarvi ravoni"
+  ],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "uz-latn",
+   "langs": [
+    "uz-latn"
+   ]
+  }
+ },
+ {
+  "text": "olamim chirogʻi",
+  "toks": [
+   "olamim",
+   "chirog'i"
+  ],
+  "love": {
+   "kind": null,
+   "occ": 0,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   "olamim",
+   null
+  ],
+  "phrases": [
+   "olamim chirog'i"
+  ],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "uz-latn",
+   "langs": [
+    "uz-latn"
+   ]
+  }
+ },
+ {
+  "text": "malikam",
+  "toks": [
+   "malikam"
+  ],
+  "love": {
+   "kind": null,
+   "occ": 0,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   "malikam"
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "und",
+   "langs": []
+  }
+ },
+ {
+  "text": "Schatz",
+  "toks": [
+   "schatz"
+  ],
+  "love": {
+   "kind": null,
+   "occ": 0,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   "schatz"
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "de",
+   "langs": [
+    "de"
+   ]
+  }
+ },
+ {
+  "text": "amore mio",
+  "toks": [
+   "amore",
+   "mio"
+  ],
+  "love": {
+   "kind": null,
+   "occ": 0,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   "amore",
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "it",
+   "langs": [
+    "it"
+   ]
+  }
+ },
+ {
+  "text": "xayrli tong",
+  "toks": [
+   "xayrli",
+   "tong"
+  ],
+  "love": {
+   "kind": null,
+   "occ": 0,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [
+   "доброе утро"
+  ],
+  "laugh": [],
+  "lang": {
+   "lang": "uz-latn",
+   "langs": [
+    "uz-latn"
+   ]
+  }
+ },
+ {
+  "text": "good morning babe",
+  "toks": [
+   "good",
+   "morning",
+   "babe"
+  ],
+  "love": {
+   "kind": null,
+   "occ": 0,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   null,
+   null,
+   "детка"
+  ],
+  "phrases": [],
+  "rituals": [
+   "доброе утро"
+  ],
+  "laugh": [],
+  "lang": {
+   "lang": "en",
+   "langs": [
+    "en"
+   ]
+  }
+ },
+ {
+  "text": "спокойной ночи",
+  "toks": [
+   "спокойной",
+   "ночи"
+  ],
+  "love": {
+   "kind": null,
+   "occ": 0,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [
+   "спокойной ночи"
+  ],
+  "laugh": [],
+  "lang": {
+   "lang": "ru",
+   "langs": [
+    "ru"
+   ]
+  }
+ },
+ {
+  "text": "buongiorno amore",
+  "toks": [
+   "buongiorno",
+   "amore"
+  ],
+  "love": {
+   "kind": null,
+   "occ": 0,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   null,
+   "amore"
+  ],
+  "phrases": [],
+  "rituals": [
+   "доброе утро"
+  ],
+  "laugh": [],
+  "lang": {
+   "lang": "it",
+   "langs": [
+    "it"
+   ]
+  }
+ },
+ {
+  "text": "hahaha",
+  "toks": [
+   "hahaha"
+  ],
+  "love": {
+   "kind": null,
+   "occ": 0,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [
+   "hahaha"
+  ],
+  "lang": {
+   "lang": "und",
+   "langs": []
+  }
+ },
+ {
+  "text": "xaxaxa",
+  "toks": [
+   "xaxaxa"
+  ],
+  "love": {
+   "kind": null,
+   "occ": 0,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [
+   "xaxaxa"
+  ],
+  "lang": {
+   "lang": "und",
+   "langs": []
+  }
+ },
+ {
+  "text": "ахахах",
+  "toks": [
+   "ахахах"
+  ],
+  "love": {
+   "kind": null,
+   "occ": 0,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [
+   "ахахах"
+  ],
+  "lang": {
+   "lang": "und",
+   "langs": []
+  }
+ },
+ {
+  "text": "jajaja",
+  "toks": [
+   "jajaja"
+  ],
+  "love": {
+   "kind": null,
+   "occ": 0,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [
+   "jajaja"
+  ],
+  "lang": {
+   "lang": "und",
+   "langs": []
+  }
+ },
+ {
+  "text": "kkkkk",
+  "toks": [
+   "k"
+  ],
+  "love": {
+   "kind": null,
+   "occ": 0,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "und",
+   "langs": []
+  }
+ },
+ {
+  "text": "lmao",
+  "toks": [
+   "lmao"
+  ],
+  "love": {
+   "kind": null,
+   "occ": 0,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [
+   "lmao"
+  ],
+  "lang": {
+   "lang": "und",
+   "langs": []
+  }
+ },
+ {
+  "text": "у меня созвон через пять минут",
+  "toks": [
+   "у",
+   "меня",
+   "созвон",
+   "через",
+   "пять",
+   "минут"
+  ],
+  "love": {
+   "kind": null,
+   "occ": 0,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "ru",
+   "langs": [
+    "ru"
+   ]
+  }
+ },
+ {
+  "text": "salom, как дела",
+  "toks": [
+   "salom",
+   "как",
+   "дела"
+  ],
+  "love": {
+   "kind": null,
+   "occ": 0,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   null,
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "ru",
+   "langs": [
+    "ru",
+    "uz-latn"
+   ]
+  }
+ },
+ {
+  "text": "bugun nima qilyapsan",
+  "toks": [
+   "bugun",
+   "nima",
+   "qilyapsan"
+  ],
+  "love": {
+   "kind": null,
+   "occ": 0,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   null,
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "uz-latn",
+   "langs": [
+    "uz-latn"
+   ]
+  }
+ },
+ {
+  "text": "бугун нима қиляпсан",
+  "toks": [
+   "бугун",
+   "нима",
+   "қиляпсан"
+  ],
+  "love": {
+   "kind": null,
+   "occ": 0,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   null,
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "uz-cyrl",
+   "langs": [
+    "uz-cyrl"
+   ]
+  }
+ },
+ {
+  "text": "салом калайсан",
+  "toks": [
+   "салом",
+   "калайсан"
+  ],
+  "love": {
+   "kind": null,
+   "occ": 0,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "uz-cyrl",
+   "langs": [
+    "uz-cyrl"
+   ]
+  }
+ },
+ {
+  "text": "ok",
+  "toks": [
+   "ok"
+  ],
+  "love": {
+   "kind": null,
+   "occ": 0,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "und",
+   "langs": []
+  }
+ },
+ {
+  "text": "😂😂",
+  "toks": [],
+  "love": {
+   "kind": null,
+   "occ": 0,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "und",
+   "langs": []
+  }
+ },
+ {
+  "text": "Wie geht es dir?",
+  "toks": [
+   "wie",
+   "geht",
+   "es",
+   "dir"
+  ],
+  "love": {
+   "kind": null,
+   "occ": 0,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   null,
+   null,
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "de",
+   "langs": [
+    "de"
+   ]
+  }
+ },
+ {
+  "text": "come stai amore",
+  "toks": [
+   "come",
+   "stai",
+   "amore"
+  ],
+  "love": {
+   "kind": null,
+   "occ": 0,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   null,
+   null,
+   "amore"
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "it",
+   "langs": [
+    "it"
+   ]
+  }
+ },
+ {
+  "text": "¿cómo estás?",
+  "toks": [
+   "cómo",
+   "estás"
+  ],
+  "love": {
+   "kind": null,
+   "occ": 0,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "es",
+   "langs": [
+    "es"
+   ]
+  }
+ },
+ {
+  "text": "tudo bem com você",
+  "toks": [
+   "tudo",
+   "bem",
+   "com",
+   "você"
+  ],
+  "love": {
+   "kind": null,
+   "occ": 0,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   null,
+   null,
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "pt",
+   "langs": [
+    "pt"
+   ]
+  }
+ },
+ {
+  "text": "ça va bien",
+  "toks": [
+   "ça",
+   "va",
+   "bien"
+  ],
+  "love": {
+   "kind": null,
+   "occ": 0,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   null,
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "fr",
+   "langs": [
+    "fr",
+    "uz-latn"
+   ]
+  }
+ },
+ {
+  "text": "nasılsın canım",
+  "toks": [
+   "nasılsın",
+   "canım"
+  ],
+  "love": {
+   "kind": null,
+   "occ": 0,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   null,
+   "aşkım"
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "tr",
+   "langs": [
+    "tr"
+   ]
+  }
+ },
+ {
+  "text": "сен қалайсың",
+  "toks": [
+   "сен",
+   "қалайсың"
+  ],
+  "love": {
+   "kind": null,
+   "occ": 0,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "kk",
+   "langs": [
+    "kk"
+   ]
+  }
+ },
+ {
+  "text": "raxmat, xozir kelaman",
+  "toks": [
+   "raxmat",
+   "xozir",
+   "kelaman"
+  ],
+  "love": {
+   "kind": null,
+   "occ": 0,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   null,
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [
+   "спасибо"
+  ],
+  "laugh": [],
+  "lang": {
+   "lang": "uz-latn",
+   "langs": [
+    "uz-latn"
+   ]
+  }
+ },
+ {
+  "text": "i definately recieve it",
+  "toks": [
+   "i",
+   "definately",
+   "recieve",
+   "it"
+  ],
+  "love": {
+   "kind": null,
+   "occ": 0,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   null,
+   null,
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "en",
+   "langs": [
+    "en"
+   ]
+  }
+ },
+ {
+  "text": "vieleicht morgen",
+  "toks": [
+   "vieleicht",
+   "morgen"
+  ],
+  "love": {
+   "kind": null,
+   "occ": 0,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "de",
+   "langs": [
+    "de"
+   ]
+  }
+ },
+ {
+  "text": "ҳа, қизим, хозир келаман",
+  "toks": [
+   "ҳа",
+   "қизим",
+   "хозир",
+   "келаман"
+  ],
+  "love": {
+   "kind": null,
+   "occ": 0,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   null,
+   null,
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "uz-cyrl",
+   "langs": [
+    "uz-cyrl"
+   ]
+  }
+ },
+ {
+  "text": "незнаю что то",
+  "toks": [
+   "незнаю",
+   "что",
+   "то"
+  ],
+  "love": {
+   "kind": null,
+   "occ": 0,
+   "amb": 0,
+   "neg": 0,
+   "other": 0,
+   "langs": null
+  },
+  "cute": [
+   null,
+   null,
+   null
+  ],
+  "phrases": [],
+  "rituals": [],
+  "laugh": [],
+  "lang": {
+   "lang": "ru",
+   "langs": [
+    "ru"
+   ]
+  }
+ }
+]

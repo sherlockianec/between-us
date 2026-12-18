@@ -84,7 +84,32 @@ function synchrony(R, lemma) {
   return { jaccard: jac, cosine: cos, shared: shared.slice(0, 30), style, hourSim, index: clamp(index, 0, 100) };
 }
 
-// 4.2 Язык пары: слова и выражения, которые оба используют часто и которые редки в общем русском языке.
+// Насколько слово редкое для своего языка: 0 — обычное, до 1 — нет даже среди частых слов.
+// Русский — по 12 000 частых слов; en, de, it, es, fr, pt, tr — по 6000; узбекский — по корням частых слов
+// (списка частот нет, поэтому незнакомое узбекское слово считается «редким» осторожнее — 0.6).
+let FREQ_RANK = null;
+function freqRank(l, w) {
+  if (!FREQ_RANK) FREQ_RANK = {};
+  if (!FREQ_RANK[l]) { const m = FREQ_RANK[l] = new Map(); (FREQ_LISTS[l] || '').split('\n').forEach((x, i) => { x = norm(x.trim()); if (x && !m.has(x)) m.set(x, i + 1); }); }
+  return FREQ_RANK[l].get(w) || null;
+}
+function wordRarity(w) {
+  if (RU_WORD.test(w) && !/[ўқғҳ]/.test(w)) {
+    const r = ruRank(w) || ruRank(stem(w));
+    if (r != null || wordLang(w) !== 'uz-cyrl') return r == null ? 1 : r > 6000 ? 0.6 : r > 3000 ? 0.3 : 0;
+  }
+  const l = wordLang(w);
+  if (l === 'uz-latn' || l === 'uz-cyrl') {
+    const D = langDict(), SS = stemSets();
+    const common = l === 'uz-latn' ? D.uzLat.has(uzFoldLat(w)) || SS['uz-latn'].has(stemUzLat(w)) : D.uzCyr.has(uzFoldCyr(w)) || SS['uz-cyrl'].has(stemUzCyr(w));
+    return common ? 0 : 0.6;
+  }
+  if (l === 'ru-latn' || l === 'kk') return 0;
+  if (l && FREQ_LISTS[l]) { const r = freqRank(l, w); return r == null ? 0.8 : r > 3000 ? 0.3 : 0; }
+  return /\p{L}/u.test(w) ? 0.8 : 0;
+}
+
+// 4.2 Язык пары: слова и выражения, которые оба используют часто и которые редки для своего языка.
 // Мы не утверждаем, что слова придуманы вами, — только что у вас они встречаются заметно чаще обычного.
 function coupleLanguage(R, lemma) {
   if (R.people.length < 2) return null;
@@ -93,10 +118,8 @@ function coupleLanguage(R, lemma) {
   const rows = [];
   for (const [w, ca] of A) {
     const cb = B.g(w);
-    // частотный словарь есть только для русского: слова на других языках здесь не оцениваются
-    if (ca < 3 || cb < 3 || w.length < 3 || !RU_WORD.test(w) || /[ўқғҳ]/.test(w)) continue;
-    const r = ruRank(w) || ruRank(stem(w));
-    const rarity = r == null ? 1 : r > 6000 ? 0.6 : r > 3000 ? 0.3 : 0;
+    if (ca < 3 || cb < 3 || w.length < 3 || /^\d+$/.test(w)) continue;
+    const rarity = wordRarity(w);
     if (!rarity) continue;
     rows.push({ w, a: ca, b: cb, n: ca + cb, rarity, score: Math.log(1 + Math.min(ca, cb)) * rarity });
   }

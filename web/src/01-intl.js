@@ -193,3 +193,77 @@ const INTL_RITUALS = {
 };
 for (const [k, list] of Object.entries(UZ_RITUALS)) RITUALS[k] += '|' + uzAlt(list, { drop: true });
 for (const [k, src] of Object.entries(INTL_RITUALS)) RITUALS[k] += '|' + src;
+
+// ── Грамотность на других языках: частые ошибки «как пишут» → «как правильно» ──
+// Только однозначные ошибки: не опечатки в одну букву и не сленг («u», «thx», «cmq»), не пропущенные ударения и апострофы —
+// это стиль чата, а не безграмотность. Для узбекского — путаница x/h («raxmat», «xozir», «yahshi»), главная ошибка в чатах.
+const INTL_ERRORS_SRC = {
+  en: `alot:a-lot definately:definitely definatly:definitely defenitely:definitely definitly:definitely recieve:receive recieved:received
+    untill:until wich:which becuase:because becasue:because beleive:believe belive:believe seperate:separate seperately:separately
+    tommorow:tomorrow tomorow:tomorrow tommorrow:tomorrow occured:occurred goverment:government wierd:weird truely:truly arguement:argument
+    accomodate:accommodate begining:beginning comming:coming finaly:finally freind:friend freinds:friends neccessary:necessary necesary:necessary
+    noone:no-one realy:really suprise:surprise suprised:surprised thier:their beatiful:beautiful beautifull:beautiful buisness:business
+    calender:calendar embarassed:embarrassed enviroment:environment existance:existence foriegn:foreign grammer:grammar happend:happened
+    immediatly:immediately independant:independent knowlege:knowledge libary:library noticable:noticeable occassion:occasion persue:pursue
+    prefered:preferred publically:publicly reccomend:recommend recomend:recommend rember:remember remeber:remember rythm:rhythm
+    sincerly:sincerely succesful:successful sucessful:successful tounge:tongue unfortunatly:unfortunately wether:whether writting:writing
+    dissapointed:disappointed dissapear:disappear excercise:exercise hieght:height lenght:length peice:piece priviledge:privilege
+    probaly:probably probly:probably sentance:sentence similiar:similar speach:speech stoped:stopped strenght:strength gratefull:grateful
+    greatful:grateful hopefuly:hopefully basicly:basically acually:actually actualy:actually absolutly:absolutely apparantly:apparently
+    completly:completely especialy:especially exellent:excellent familar:familiar interresting:interesting intresting:interesting
+    lonley:lonely mabye:maybe maybee:maybe myslef:myself ofcourse:of-course personaly:personally pleasent:pleasant someting:something
+    somthing:something togheter:together togather:together whereever:wherever alright:alright`,
+  de: `vieleicht:vielleicht vileicht:vielleicht villeicht:vielleicht fileicht:vielleicht eigendlich:eigentlich eigentlig:eigentlich
+    nähmlich:nämlich nämlig:nämlich standart:Standard wiederrum:wiederum tolleranz:Toleranz agressiv:aggressiv maschiene:Maschine
+    rythmus:Rhythmus rhytmus:Rhythmus bischen:bisschen garnicht:gar-nicht garnich:gar-nicht seperat:separat interressant:interessant
+    intressant:interessant warscheinlich:wahrscheinlich wahrscheindlich:wahrscheinlich ziehmlich:ziemlich ziemlig:ziemlich packet:Paket
+    addresse:Adresse sympatisch:sympathisch symphatisch:sympathisch entgültig:endgültig reperatur:Reparatur morgends:morgens nacher:nachher
+    wiederhohlen:wiederholen irgentwie:irgendwie irgentwas:irgendwas irgentwann:irgendwann irgentwo:irgendwo nirgens:nirgends
+    ausversehen:aus-Versehen aufjedenfall:auf-jeden-Fall zumindestens:zumindest wiso:wieso weis:weiß`,
+  it: `qual'è:qual-è pò:po' propio:proprio daccordo:d'accordo avvolte:a-volte efficente:efficiente sufficente:sufficiente scenza:scienza
+    coscenza:coscienza perchè:perché poichè:poiché affinchè:affinché finchè:finché benchè:benché nè:né pultroppo:purtroppo purtoppo:purtroppo
+    aereoporto:aeroporto areoporto:aeroporto beneficienza:beneficenza metereologico:meteorologico eccezzionale:eccezionale eccezzione:eccezione
+    ingegniere:ingegnere accellerare:accelerare sopratutto:soprattutto qualcosaltro:qualcos'altro unaltra:un'altra unaltro:un-altro`,
+  es: `haiga:haya aiga:haya aver:a-ver aser:hacer aora:ahora haora:ahora enserio:en-serio osea:o-sea aveces:a-veces porfavor:por-favor
+    almenos:al-menos haci:así iva:iba ivan:iban vien:bien bamos:vamos vueno:bueno emos:hemos dijistes:dijiste fuistes:fuiste
+    hicistes:hiciste vistes:viste nadien:nadie dijieron:dijeron atravez:a-través travez:través enves:en-vez`,
+  pt: `concerteza:com-certeza derrepente:de-repente porisso:por-isso enchergar:enxergar excessão:exceção
+    previlégio:privilégio menas:menos seje:seja esteje:esteja beneficiente:beneficente impecilho:empecilho`,
+  fr: `malgrès:malgré malgrés:malgré parmis:parmi connection:connexion aparemment:apparemment apparament:apparemment biensur:bien-sûr
+    sava:ça-va dévelopement:développement developement:développement aujourdhui:aujourd'hui rapeler:rappeler apeller:appeler apeler:appeler
+    ortographe:orthographe pourquoit:pourquoi néamoins:néanmoins neamoins:néanmoins enfaite:en-fait aprés:après trés:très vraiement:vraiment
+    vraimant:vraiment quelqu'un:quelqu'un`,
+  tr: `herkez:herkes yanlız:yalnız yalnış:yanlış birşey:bir-şey herşey:her-şey hiçbirşey:hiçbir-şey orjinal:orijinal şöför:şoför
+    malesef:maalesef eşortman:eşofman yada:ya-da deyil:değil birsey:bir-şey hersey:her-şey traş:tıraş pantalon:pantolon
+    laboratuar:laboratuvar meyva:meyve yanlıs:yanlış şarz:şarj ünvan:unvan sürpiz:sürpriz süpriz:sürpriz profösör:profesör hergün:her-gün
+    herzaman:her-zaman hiçbirzaman:hiçbir-zaman`,
+  'uz-latn': `raxmat:rahmat raxmet:rahmat xozir:hozir xozirgi:hozirgi xozircha:hozircha xamma:hamma xammasi:hammasi xammaga:hammaga xam:ham
+    xa:ha yahshi:yaxshi yahshimisan:yaxshimisan yahshimisiz:yaxshimisiz yahshiman:yaxshiman xayot:hayot xech:hech xali:hali xaligacha:haligacha
+    xafta:hafta xar:har hato:xato hursand:xursand hohlayman:xohlayman hohlasang:xohlasang habar:xabar hayr:xayr hotin:xotin xaqida:haqida
+    xaqiqat:haqiqat xaqiqatan:haqiqatan havotir:xavotir hudo:xudo xamisha:hamisha xamsha:hamisha xayvon:hayvon xavas:havas xavo:havo
+    xikoya:hikoya xukumat:hukumat xujjat:hujjat xurmat:hurmat hona:xona xozr:hozir`,
+};
+// Узбекская кириллица: «ҳ» вместо «х» — ошибка всегда (такую букву набирают специально);
+// «х» вместо «ҳ» — только если в том же сообщении есть ў/қ/ғ/ҳ (значит, узбекская раскладка под рукой).
+const UZC_ERR_ALWAYS = 'яҳши:яхши ҳайр:хайр ҳато:хато ҳабар:хабар ҳурсанд:хурсанд ҳоҳлайман:хоҳлайман ҳотин:хотин ҳона:хона';
+const UZC_ERR_KB = 'хозир:ҳозир хамма:ҳамма хаммаси:ҳаммаси хам:ҳам ха:ҳа рахмат:раҳмат хаёт:ҳаёт хеч:ҳеч хали:ҳали хафта:ҳафта хар:ҳар хақида:ҳақида хақиқат:ҳақиқат';
+const parseErr = s => new Map(s.trim().split(/\s+/).map(p => { const i = p.lastIndexOf(':'); return [p.slice(0, i), p.slice(i + 1).replace(/-/g, ' ')]; }).filter(([a, b]) => a !== b.replace(/ /g, '-') && a !== b));
+const INTL_ERRORS = Object.fromEntries(Object.entries(INTL_ERRORS_SRC).map(([l, s]) => [l, parseErr(s)]));
+INTL_ERRORS['uz-cyrl'] = parseErr(UZC_ERR_ALWAYS);
+const UZC_ERRORS_KB = parseErr(UZC_ERR_KB);
+// «should of», «could of» вместо «should have»
+const EN_OF_RE = /(?<![a-z'])(should|could|would|must|might)\s+of(?![a-z'])/gu;
+// Сленг и сокращения на других языках — стиль, не ошибки (как «щас» и «спс»)
+const INTL_SLANG = {
+  en: 'u ur r ya thx thnx tnx pls plz pleez idk imo imho btw tbh omg wtf ppl bc cuz coz gonna wanna gotta gimme lemme dunno yall nvm rn ikr smh brb ttyl k kk np ty tysm',
+  de: 'hdl lg vllt vlt ka kp bb mfg gn8 nen ne nich nix bissl jz grad',
+  it: 'cmq nn xk xke xché tvb tt qlc qnd sn cm dv anke ke ki nn tvtb',
+  es: 'q k xq pq tb tmb bn xfa xd tqm ntp mñn dnd porfa',
+  pt: 'vc vcs tb tbm pq blz kd msm hj td fds bjs',
+  fr: 'slt cc bcp mdr ptdr jsp jpp tkt dsl stp pk pcq dac bjr bsr',
+  tr: 'slm nbr tmm kib bi slm mrb tşk tsk eyw',
+  'uz-latn': 'slm rhmt rmt nma nmaga qlesan qlysan',
+  'uz-cyrl': 'слм рхмт нма',
+};
+const INTL_SLANG_SETS = Object.fromEntries(Object.entries(INTL_SLANG).map(([l, s]) => [l, new Set(s.split(/\s+/))]));
+const INTL_ERR_CAT = 'другие языки';

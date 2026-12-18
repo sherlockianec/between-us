@@ -24,6 +24,7 @@ import html
 import json
 import re
 import statistics
+import unicodedata
 import sys
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta
@@ -281,6 +282,383 @@ def snippet(s: str, n: int = 160) -> str:
     return s if len(s) <= n else s[:n - 1].rstrip() + "…"
 
 
+# ───────────────────────────── многоязычность ─────────────────────────────
+# Словари и правила — те же, что в веб-версии: признания на русском, английском, немецком, итальянском,
+# испанском, португальском, французском, турецком, узбекском (латиница и кириллица, с ошибками и без
+# апострофов), казахском, киргизском и таджикском; ласковые слова и фразы, ритуалы, смех, ошибки, сленг.
+# Их переносит из web/src скрипт python/export_rules.js в intl_rules.json; частотные списки для
+# определения языка — из web/data. Если файла нет (скопировали только tg_recap.py), работают
+# встроенные русские словари выше, а язык сообщений не определяется.
+
+HERE = Path(__file__).resolve().parent
+DATA = HERE.parent / "web" / "data"
+
+
+def _load_rules():
+    try:
+        return json.loads((HERE / "intl_rules.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+RULES = _load_rules()
+
+
+def _rx(d):
+    return re.compile(d["re"], re.I if "i" in d["flags"] else 0) if d else None
+
+
+SQUEEZE_ANY_RE = re.compile(r"([^\W\d_])\1{2,}")
+RU_WORD_RE = re.compile(r"^[а-яё]+(?:-[а-яё]+)*\Z")
+APOS_RE = re.compile("[ʻʼ‘’`]")
+CUTE_PHRASE_RE: list = []
+CUTE_PHRASE_ANY = None
+INTL_ERRORS: dict = {}
+UZC_ERRORS_KB: set = set()
+INTL_SLANG: dict = {}
+EN_OF_RE = None
+ERROR_CATS: dict = {"орфография": ERROR_WORDS}
+INTL_ERR_CAT = "другие языки"
+LANG_LIST = ["ru", "ru-latn", "uz-latn", "uz-cyrl", "en", "de", "it", "es", "fr", "pt", "tr", "kk"]
+LANG_NAMES: dict = {}
+LANG_IN: dict = {}
+LOVE_LANG_NAMES: dict = {}
+
+
+def squeeze(w: str) -> str:
+    """«люблююю» → «люблю», «sevamaaan» → «sevaman»: 3+ одинаковые буквы подряд сжимаются до одной."""
+    return SQUEEZE_ANY_RE.sub(r"\1", w)
+
+
+if RULES:
+    _R = RULES
+    WORD_RE = _rx(_R["word"])
+    URL_RE = _rx(_R["url"])
+    NL, NR = _R["nl"]["re"], _R["nr"]["re"]
+    _NORM_NEED = _rx(_R["norm_need"])
+
+    def norm(s: str) -> str:  # noqa: F811 — нижний регистр, ё → е, любой апостроф → «'»
+        s = s.lower()
+        if _NORM_NEED.search(s):
+            s = APOS_RE.sub("'", unicodedata.normalize("NFC", s).replace("ё", "е"))
+        return s
+
+    LAUGH_TOKEN_RE = _rx(_R["laugh_token"])
+    CUTE_RE = {k: _rx(v) for k, v in _R["cute_words"]}
+    CUTE_PHRASE_RE = [(k, _rx(v)) for k, v in _R["cute_phrases"]]
+    CUTE_PHRASE_ANY = re.compile("|".join(v["re"] for _, v in _R["cute_phrases"])) if _R["cute_phrases"] else None
+    RITUALS_RE = {k: _rx(v) for k, v in _R["rituals"]}
+    STOPWORDS = set(_R["stopwords"])
+    FILLERS = list(_R["fillers"])
+    SLANG_WORDS = set(_R["slang"])
+    ERROR_CATS = {k: set(v) for k, v in _R["errors_ru"].items()}
+    ERROR_WORDS = set().union(*ERROR_CATS.values())
+    NO_SOFT_SIGN_RE = _rx(_R["no_soft_sign"])
+    NO_SOFT_SIGN_OK = set(_R["no_soft_sign_ok"])
+    NO_HYPHEN_RE = _rx(_R["no_hyphen"])
+    COMMA_CONJ_RE = _rx(_R["comma_conj"])
+    INTL_ERRORS = {l: set(d) for l, d in _R["errors_intl"].items()}
+    UZC_ERRORS_KB = set(_R["errors_uzc_kb"])
+    EN_OF_RE = _rx(_R["en_of"])
+    INTL_SLANG = {l: set(v) for l, v in _R["slang_intl"].items()}
+    INTL_ERR_CAT = _R["intl_err_cat"]
+    _LV = _R["love"]
+    HAS_LAT, HAS_CYR = _rx(_R["has_lat"]), _rx(_R["has_cyr"])
+    LOVE_INTL = [(x["lang"], _rx(x["re"]), _rx(x["neg"]), 0 if x["neg"] and "g" in x["neg"]["flags"] else 1, x["abc"], _rx(x["gate"]))
+                 for x in _LV["intl"]]
+    LOVE_EN_RE, LOVE_PHRASE_RE, LOVE_SOLO_RE = _rx(_LV["en"]), _rx(_LV["phrase"]), _rx(_LV["solo"])
+    LOVE_ABBR_SOLO, LOVE_ABBR_LANG = set(_LV["abbr_solo"]), dict(_LV["abbr_lang"])
+    LOVE_VERBS, LOVE_OBJECTS, LOVE_FREE_WORDS = set(_LV["verbs"]), set(_LV["objects"]), set(_LV["free"])
+    NEGATIONS, LOVE_OTHER_OBJECT = set(_LV["negations"]), set(_LV["other_object"])
+    _LG = _R["lang"]
+    LANG_LIST, LANG_NAMES, LANG_IN, LOVE_LANG_NAMES = _LG["list"], _LG["names"], _LG["names_in"], _LG["love_names"]
+    IS_CYR, IS_LAT = _rx(_LG["is_cyr"]), _rx(_LG["is_lat"])
+    UZ_SUFFIX_LAT, UZ_SUFFIX_CYR, RU_SUFFIX = _rx(_LG["uz_suffix_lat"]), _rx(_LG["uz_suffix_cyr"]), _rx(_LG["ru_suffix"])
+    _NEG_PHRASE_RE = re.compile(r"(?<![а-яa-z])не (влюбл|без ума)")
+    _TR_SOLO, _KK_SOLO = re.compile("seviy|sevyor"), re.compile("сүйемін|суйемин")
+
+    def classify_love(text: str) -> dict:  # noqa: F811 — то же, что classifyLove в web/src/04-analytics.js
+        """kind: love — признание, ambiguous — неоднозначно, negated — «не люблю», other — «люблю пиццу», None — нет.
+        langs: язык → сколько признаний; forms: [(язык, как написано)]."""
+        low = norm(text)
+        love = amb = neg = other = 0
+        langs: dict = {}
+        forms: list = []
+
+        def hit(lang, form):
+            langs[lang] = langs.get(lang, 0) + 1
+            if form:
+                forms.append((lang, " ".join(form.split())))
+
+        sq = squeeze(low)
+        lat, cyr = bool(HAS_LAT.search(sq)), bool(HAS_CYR.search(sq))
+        active = [] if not (lat or cyr) else [
+            r for r in LOVE_INTL
+            if (lat if r[4] == "lat" else cyr if r[4] == "cyr" else True) and (not r[5] or r[5].search(sq))
+            and (r[1].search(sq) or (r[2] and r[2].search(sq)))]
+        for sent in SENT_SPLIT_RE.split(sq):
+            sent = URL_RE.sub(" ", sent)
+            if not sent.strip():
+                continue
+            q = "?" in sent
+            tk = tokens(sent)
+            for m in LOVE_EN_RE.finditer(sent):
+                if m.group(1):
+                    neg += 1
+                else:
+                    love += 1
+                    hit("en", m.group(0))
+            pm = LOVE_PHRASE_RE.search(sent)
+            if pm:
+                if _NEG_PHRASE_RE.search(sent):
+                    neg += 1
+                else:
+                    love += 1
+                    hit("ru", pm.group(0))
+            love0 = love
+            for lang, rx, neg_rx, count, _abc, _gate in active:
+                s2 = sent
+                if neg_rx:
+                    s2, k = neg_rx.subn(" · ", sent, count=count)
+                    neg += k
+                for m in rx.finditer(s2):
+                    if q:
+                        amb += 1
+                    else:
+                        love += 1
+                        hit(lang, m.group(0))
+            if love == love0 and tk and len(tk) <= 12:
+                j = " ".join(tk)
+                if LOVE_SOLO_RE.search(j):
+                    if q:
+                        amb += 1
+                    else:
+                        love += 1
+                        hit("tr" if _TR_SOLO.search(j) else "kk" if _KK_SOLO.search(j) else "uz", j)
+                elif len(tk) == 1 and tk[0] in LOVE_ABBR_SOLO:
+                    if q:
+                        amb += 1
+                    else:
+                        love += 1
+                        hit(LOVE_ABBR_LANG.get(tk[0], "en"), tk[0])
+            for i, w in enumerate(tk):
+                if w not in LOVE_VERBS:
+                    continue
+                before = tk[max(0, i - 2):i]
+                doubt = q or "ли" in tk or "наверное" in tk or "кажется" in tk
+                negated = any(b in NEGATIONS for b in before) or (i >= 3 and tk[i - 3] in NEGATIONS and tk[i - 2] in LOVE_OBJECTS)
+                win = tk[max(0, i - 3):i + 4]
+                has_obj = any(b in LOVE_OBJECTS for b in win)
+                nxt = tk[i + 1] if i + 1 < len(tk) else None
+                ru_form = " ".join(b for b in win if b in LOVE_OBJECTS or b in LOVE_VERBS or b == "я")
+                if "ли" in tk:
+                    amb += 1
+                elif negated:
+                    neg += 1
+                elif has_obj:
+                    if doubt:
+                        amb += 1
+                    else:
+                        love += 1
+                        hit("ru", ru_form)
+                elif nxt and (nxt in LOVE_OTHER_OBJECT or nxt not in LOVE_FREE_WORDS):
+                    other += 1
+                elif all(t in LOVE_FREE_WORDS for t in tk):
+                    if doubt:
+                        amb += 1
+                    else:
+                        love += 1
+                        hit("ru", ru_form)
+                else:
+                    amb += 1
+        kind = "love" if love else "ambiguous" if amb else "negated" if neg else "other" if other else None
+        return {"kind": kind, "n": 1 if love else 0, "occ": love, "amb": amb, "neg": neg, "other": other,
+                "langs": langs or None, "forms": forms or None}
+
+
+# ── язык сообщения (то же, что detectLang в web/src/02-lang.js) ──
+_UZ_FOLD_LAT = [(re.compile(r"o'|[óòŏôöō]"), "o"), (re.compile(r"g'|ğ"), "g"), (re.compile("ş"), "sh"), (re.compile("ç"), "ch"),
+                (re.compile("x"), "h"), (re.compile("q"), "k"), (re.compile("'"), "")]
+_UZ_FOLD_CYR = str.maketrans({"ў": "у", "қ": "к", "ғ": "г", "ҳ": "х", "э": "е", "ъ": None})
+
+
+def uz_fold_lat(w: str) -> str:
+    for rx, to in _UZ_FOLD_LAT:
+        w = rx.sub(to, w)
+    return w
+
+
+def uz_fold_cyr(w: str) -> str:
+    return w.translate(_UZ_FOLD_CYR)
+
+
+def _read_list(p: Path) -> list:
+    return [w.strip() for w in p.read_text(encoding="utf-8").splitlines() if w.strip()]
+
+
+_LANG_DICT = None
+
+
+def lang_dict():
+    """слово → [(язык, место в частотном списке)]; None — словарей нет, язык не определяется."""
+    global _LANG_DICT
+    if _LANG_DICT is not None:
+        return _LANG_DICT or None
+    _LANG_DICT = {}
+    if not RULES:
+        return None
+    exact: dict = {}
+
+    def add(w, l, rank):
+        if not w or " " in w or w.startswith("-"):
+            return
+        a = exact.setdefault(w, [])
+        if not any(x[0] == l for x in a):
+            a.append((l, rank))
+
+    try:
+        for l, n in RULES["lang"]["top"]:
+            p = DATA / "ru_freq.txt" if l == "ru" else DATA / "freq" / f"{l}.txt"
+            for i, w in enumerate(_read_list(p)[:n]):
+                add(norm(w), l, i + 1)
+        for i, w in enumerate(_read_list(DATA / "freq" / "ru-latn.txt")):
+            add(norm(w), "ru-latn", i + 1)
+    except OSError:
+        print("Не найдены частотные словари в web/data — язык сообщений не определяется.", file=sys.stderr)
+        return None
+    _LANG_DICT = {"exact": exact, "uz_lat": RULES["lang"]["uz_lat"], "uz_cyr": RULES["lang"]["uz_cyr"]}
+    return _LANG_DICT
+
+
+_RX_CACHE: dict = {}
+
+
+def _has(pat: str, t: str) -> bool:
+    rx = _RX_CACHE.get(pat)
+    if rx is None:
+        rx = _RX_CACHE[pat] = re.compile(pat)
+    return rx.search(t) is not None
+
+
+_TOKEN_VOTES: dict = {}
+_UZ_APOS_HINT = re.compile(r"^(?:o'clock|l'|d'|j'|qu'|c'|n'|m'|t'|s')")
+
+
+def token_votes(t: str) -> list:
+    """Голоса одного слова: [(язык, вес, словарное?)]; слово из нескольких списков делит голос по 1/месту."""
+    v = _TOKEN_VOTES.get(t)
+    if v is not None:
+        return v
+    v = []
+    D = lang_dict()
+    cyr = bool(D) and bool(IS_CYR.search(t))
+    lat = bool(D) and not cyr and bool(IS_LAT.search(t))
+    if cyr or lat:
+        ls = list(D["exact"].get(t, ()))
+        uzr = D["uz_lat"].get(uz_fold_lat(t)) if lat else D["uz_cyr"].get(uz_fold_cyr(t))
+        if uzr:
+            ls.append(("uz-latn" if lat else "uz-cyrl", uzr))
+        if ls:
+            inv = [(l, 1 / r) for l, r in ls]
+            tot = sum(w for _, w in inv)
+            kept = [(l, w) for l, w in inv if w / tot >= 0.1]
+            kt = sum(w for _, w in kept)
+            v += [(l, w / kt, True) for l, w in kept]
+        if cyr:
+            if _has("[ўҳ]", t):
+                v.append(("uz-cyrl", 1.5))
+            elif _has("[қғ]", t) and not _has("[әіңүұөһ]", t):
+                v += [("uz-cyrl", 0.75), ("kk", 0.4)]
+            if _has("[әіңүұөһ]", t):
+                v.append(("kk", 1.5))
+            if not ls and not _has("[ўқғҳәіңүұөһ]", t):
+                if UZ_SUFFIX_CYR.search(t) and len(t) >= 5:
+                    v.append(("uz-cyrl", 0.6))
+                else:
+                    v.append(("ru", 0.5 if RU_SUFFIX.search(t) or _has("[ыщь]", t) else 0.3))
+        else:
+            if _has("[a-z]'[a-z]", t) and _has("[og]'", t) and not _UZ_APOS_HINT.search(t):
+                v.append(("uz-latn", 1.5))
+            if "ı" in t:
+                v.append(("tr", 1.5))
+            if _has("[ğş]", t):
+                v += [("tr", 0.9), ("uz-latn", 0.4)]
+            if _has("[äß]", t):
+                v.append(("de", 1))
+            if _has("[öü]", t):
+                v += [("de", 0.5), ("tr", 0.5)]
+            if "ñ" in t:
+                v.append(("es", 1.5))
+            if _has("[ãõ]", t):
+                v.append(("pt", 1.5))
+            if "ç" in t:
+                v += [("fr", 0.4), ("pt", 0.4), ("tr", 0.4)]
+            if _has("[œæêîûëïùâ]", t):
+                v.append(("fr", 0.8))
+            if _has("[ìò]", t):
+                v.append(("it", 1))
+            if "è" in t:
+                v += [("it", 0.5), ("fr", 0.5)]
+            if _has("[íóúá]", t):
+                v += [("es", 0.5), ("pt", 0.5)]
+            if not ls and len(t) >= 5 and UZ_SUFFIX_LAT.search(t):
+                v.append(("uz-latn", 0.6))
+    v = [x if len(x) == 3 else (x[0], x[1], False) for x in v]
+    if len(_TOKEN_VOTES) < 300000:
+        _TOKEN_VOTES[t] = v
+    return v
+
+
+LANG_UND = ("und", ())
+
+
+def detect_lang(toks: list) -> tuple:
+    """(основной язык, все языки сообщения); больше одного — «смешанное» сообщение; ('und', ()) — не определить."""
+    if not toks or not lang_dict():
+        return LANG_UND
+    sc = dict.fromkeys(LANG_LIST, 0.0)
+    ws = dict.fromkeys(LANG_LIST, 0.0)
+    votes = [token_votes(t) for t in toks]
+    anyv = False
+    for vv in votes:
+        for l, w, word in vv:
+            sc[l] += w
+            if word:
+                ws[l] += w
+            anyv = True
+    if not anyv:
+        return LANG_UND
+    bi, bs, ss = None, 0.0, 0.0
+    for l in LANG_LIST:
+        x = sc[l]
+        if x > bs:
+            ss, bs, bi = bs, x, l
+        elif x > ss:
+            ss = x
+    if bs < 0.9:
+        return LANG_UND
+    # второй язык — только если у него есть уверенное слово, которого нет в словаре основного языка
+    langs = [bi]
+    for l in LANG_LIST:
+        if l == bi or ws[l] < 0.9 or sc[l] < bs * 0.25:
+            continue
+        own = 0.0
+        for vv in votes:
+            if any(x[0] == bi and x[2] for x in vv):
+                continue
+            own += sum(w for ll, w, word in vv if ll == l and word)
+        if own >= 0.75:
+            langs.append(l)
+    if ss >= bs * 0.85 and len(langs) < 2:
+        return LANG_UND
+    langs.sort(key=lambda l: -sc[l])
+    return bi, tuple(langs)
+
+
+def lang_name(l: str) -> str:
+    return LOVE_LANG_NAMES.get(l) or LANG_NAMES.get(l) or l
+
+
 # ───────────────────────────── загрузка ─────────────────────────────
 
 def load_chat(path: str, chat_name: str | None):
@@ -343,7 +721,7 @@ def parse_messages(chat: dict, day_start: int, names_override: dict[str, str], t
             last_name[sid] = nm
         x.sid = sid
         x.text = flat_text(m.get("text"))
-        x.toks = tokens(URL_RE.sub(" ", x.text))
+        x.toks = [squeeze(t) for t in tokens(URL_RE.sub(" ", x.text))]
         x.fwd = bool(m.get("forwarded_from") or m.get("forwarded_from_id") or m.get("saved_from"))
         mt = m.get("media_type")
         if m.get("photo"):
@@ -376,6 +754,29 @@ def parse_messages(chat: dict, day_start: int, names_override: dict[str, str], t
 
 
 # ───────────────────────────── анализ ─────────────────────────────
+
+def language_summary(people, lang_by, und, mixed, switches, pairs, love_lang, love_forms) -> dict:
+    """Языки переписки. Язык «заметен» при 3%+ сообщений с определённым языком и 20+ сообщениях;
+    multi — заметных языков хотя бы два (в обычной русской переписке раздела «языки» нет)."""
+    tot = Counter()
+    for sid in people:
+        tot.update(lang_by[sid])
+    known = sum(tot.values())
+    rows = [(l, n, n / known * 100 if known else 0) for l, n in tot.most_common()]
+    sig = [l for l, n, sh in rows if sh >= 3 and n >= 20]
+    per = {}
+    for sid in people:
+        k = sum(lang_by[sid].values())
+        per[sid] = {"known": k, "share": {l: lang_by[sid][l] / k * 100 for l in lang_by[sid]} if k else {},
+                    "main": lang_by[sid].most_common(1)[0][0] if k else None,
+                    "mixed": mixed[sid], "switches": switches[sid], "und": und[sid], "love": love_lang[sid]}
+    love = Counter()
+    for sid in people:
+        love.update(love_lang[sid])
+    return {"rows": rows, "sig": sig, "multi": len(sig) >= 2, "known": known, "und": sum(und.values()),
+            "mixed": sum(mixed.values()), "pairs": pairs.most_common(5), "per": per, "love": love,
+            "love_forms": love_forms.most_common(12)}
+
 
 def analyze(msgs: list[Msg], names: dict, args) -> dict:
     # период
@@ -420,7 +821,7 @@ def analyze(msgs: list[Msg], names: dict, args) -> dict:
     ignore = {norm(w) for w in args.ignore_words}
     fillers = [norm(f) for f in (args.fillers or FILLERS)]
     filler_single = {f for f in fillers if " " not in f}
-    filler_res = {f: re.compile(r"(?<![а-яёa-z-])" + re.escape(f) + r"(?![а-яёa-z-])") for f in fillers}
+    filler_res = {f: re.compile(r"(?<![^\W_])(?<!-)" + re.escape(f) + r"(?![^\W_])(?!-)") for f in fillers}
     stop = (set() if args.keep_stopwords else STOPWORDS) | filler_single | ignore
 
     S: dict = {"start": start, "end": end, "people": people, "names": names}
@@ -445,6 +846,16 @@ def analyze(msgs: list[Msg], names: dict, args) -> dict:
     longest_laugh = ("", None, None)
     longest_msg = None
     grammar = {sid: defaultdict(int) for sid in people}
+    # языки: сообщений на каждом языке, смешанных, переключений, признаний по языкам, ошибок по языкам
+    lang_by = {sid: Counter() for sid in people}
+    lang_und, lang_mixed, lang_switch = Counter(), Counter(), Counter()
+    lang_pairs = Counter()
+    last_lang: dict = {}
+    love_lang = {sid: Counter() for sid in people}
+    love_forms = Counter()
+    lang_words = {sid: Counter() for sid in people}
+    lang_err = {sid: Counter() for sid in people}
+    err_examples = {sid: Counter() for sid in people}
 
     for m in fwd:
         if m.sid in pset:
@@ -486,8 +897,25 @@ def analyze(msgs: list[Msg], names: dict, args) -> dict:
         if not text.strip():
             continue
 
+        # язык сообщения
+        lg, lgs = detect_lang(toks)
+        if lg == "und":
+            lang_und[sid] += 1
+        else:
+            lang_by[sid][lg] += 1
+            if len(lgs) > 1:
+                lang_mixed[sid] += 1
+                lang_pairs["+".join(sorted(lgs[:2]))] += 1
+            if last_lang.get(sid) and last_lang[sid] != lg:
+                lang_switch[sid] += 1
+            last_lang[sid] = lg
+
         # любовь
         lv = classify_love(text)
+        for l, n in (lv.get("langs") or {}).items():
+            love_lang[sid][l] += n
+        for l, f in lv.get("forms") or ():
+            love_forms[(l, f)] += 1
         P["love_ambiguous"] += 1 if lv["kind"] == "ambiguous" else 0
         P["love_negated"] += 1 if lv["kind"] == "negated" else 0
         P["love_other"] += 1 if lv["kind"] == "other" else 0
@@ -541,15 +969,31 @@ def analyze(msgs: list[Msg], names: dict, args) -> dict:
             if n:
                 filler_by[sid][f] += n
                 P["fillers"] += n
-        # милые слова и слова
-        clean = [t for t in toks if not LAUGH_TOKEN_RE.match(t)]
-        for t in clean:
-            all_words_by[sid][t] += 1
-            for label, rx in CUTE_RE.items():
-                if rx.match(t):
+        # милые слова и слова; ласковая фраза («gullar malikasi») считается один раз, слова внутри неё — нет
+        in_phrase = set()
+        lowj = " ".join(toks)
+        if CUTE_PHRASE_ANY is not None and CUTE_PHRASE_ANY.search(lowj):
+            starts, o = [], 0
+            for t in toks:
+                starts.append(o)
+                o += len(t) + 1
+            for label, rx in CUTE_PHRASE_RE:
+                for x in rx.finditer(lowj):
                     cute_by[sid][label] += 1
                     P["cute"] += 1
-                    break
+                    in_phrase.update(i for i, s0 in enumerate(starts) if x.start() <= s0 < x.end())
+        clean = []
+        for ti, t in enumerate(toks):
+            if LAUGH_TOKEN_RE.match(t):
+                continue
+            clean.append(t)
+            all_words_by[sid][t] += 1
+            if ti not in in_phrase:
+                for label, rx in CUTE_RE.items():
+                    if rx.match(t):
+                        cute_by[sid][label] += 1
+                        P["cute"] += 1
+                        break
             if len(t) > 1 and t not in stop and not t.isdigit():
                 words_by[sid][t] += 1
         # фразочки: n-граммы
@@ -570,20 +1014,55 @@ def analyze(msgs: list[Msg], names: dict, args) -> dict:
         # самое длинное сообщение
         if longest_msg is None or len(toks) > longest_msg[0]:
             longest_msg = (len(toks), sid, m.dt, text)
-        # грамотность
+        # грамотность: каждое слово проверяется словарём ошибок своего языка, делим на слова этих же языков;
+        # русские проверки — только для русской кириллицы (узбекская и казахская их не «портят»)
         G = grammar[sid]
-        G["words"] += len(toks)
-        G["errors"] += sum(1 for t in toks if t in ERROR_WORDS or (NO_SOFT_SIGN_RE.match(t) and t not in NO_SOFT_SIGN_OK))
-        G["errors"] += len(NO_HYPHEN_RE.findall(low))
-        G["slang"] += sum(1 for t in toks if t in SLANG_WORDS)
+        ru_off = lg in ("uz-cyrl", "kk") and "ru" not in lgs
+        if not ru_off:
+            ru_w = sum(1 for t in toks if RU_WORD_RE.match(t))
+            G["words"] += ru_w
+            lang_words[sid]["ru"] += ru_w
+            for t in toks:
+                if t in ERROR_WORDS or (NO_SOFT_SIGN_RE.match(t) and t not in NO_SOFT_SIGN_OK and "ты" in toks):
+                    G["errors"] += 1
+                    err_examples[sid][t] += 1
+                if t in SLANG_WORDS:
+                    G["slang"] += 1
+            for mm in NO_HYPHEN_RE.finditer(low):
+                G["errors"] += 1
+                err_examples[sid][mm.group(0).strip()] += 1
+            for mm in COMMA_CONJ_RE.finditer(text.lower()):
+                G["comma_total"] += 1
+                G["comma_ok"] += bool(mm.group(1))
+        elangs = [l for l in lgs if l in INTL_ERRORS]
+        kb = "uz-cyrl" in elangs and re.search("[ўқғҳ]", low) is not None
+        for l in elangs:
+            cyr_l, D, SL = l == "uz-cyrl", INTL_ERRORS[l], INTL_SLANG.get(l, ())
+            n = 0
+            for t in toks:
+                if cyr_l != bool(IS_CYR.search(t)) or not re.search(r"[^\W\d_]", t):
+                    continue
+                n += 1
+                if t in D or (kb and cyr_l and t in UZC_ERRORS_KB):
+                    G["errors"] += 1
+                    G["intl_errors"] += 1
+                    lang_err[sid][l] += 1
+                    err_examples[sid][t] += 1
+                if t in SL:
+                    G["slang"] += 1
+            if l == "en" and EN_OF_RE is not None:
+                for mm in EN_OF_RE.finditer(low):
+                    G["errors"] += 1
+                    G["intl_errors"] += 1
+                    lang_err[sid][l] += 1
+                    err_examples[sid][mm.group(0)] += 1
+            G["words"] += n
+            lang_words[sid][l] += n
         if len(toks) >= 3:
             first_letter = next((c for c in text.strip() if c.isalpha()), "")
             if first_letter:
                 G["cap_total"] += 1
                 G["cap_ok"] += first_letter.isupper()
-        for comma, _ in COMMA_CONJ_RE.findall(text.lower()):
-            G["comma_total"] += 1
-            G["comma_ok"] += bool(comma)
         if "ё" in low or "ё" in text:
             G["yo"] += 1
 
@@ -687,6 +1166,12 @@ def analyze(msgs: list[Msg], names: dict, args) -> dict:
         com = G["comma_ok"] / G["comma_total"] if G["comma_total"] else 0.5
         G["err_rate"], G["slang_rate"], G["cap"], G["comma"] = err_rate, slang_rate, cap, com
         G["score"] = round(100 * (0.4 * e1 + 0.15 * e2 + 0.2 * cap + 0.25 * com))
+        # по языкам: ошибок на 100 слов этого языка (где слов хватает)
+        ru_err = G["errors"] - G["intl_errors"]
+        G["by_lang"] = {l: {"words": n, "errors": ru_err if l == "ru" else lang_err[sid][l],
+                            "rate": (ru_err if l == "ru" else lang_err[sid][l]) / n * 100}
+                        for l, n in lang_words[sid].items() if n >= 100}
+        G["examples"] = err_examples[sid]
         P = pp[sid]
         n = max(P["msgs"], 1)
         P["cute_score"] = (P["cute"] * 2 + P["love_words"] * 3 + P["hearts"] * 2 + P["smiles"] * 0.5
@@ -736,6 +1221,7 @@ def analyze(msgs: list[Msg], names: dict, args) -> dict:
         biggest_conv=biggest_conv, turns=turns, turn_len=turn_len, calls=calls, common=common,
         signature=signature, total=len(real), total_fwd=len(fwd), total_all=len(allreal),
         first_msg=real[0], last_msg=real[-1], days_total=len(by_day),
+        lang=language_summary(people, lang_by, lang_und, lang_mixed, lang_switch, lang_pairs, love_lang, love_forms),
     )
     return S
 
@@ -1288,6 +1774,30 @@ class Dash:
 <p class="note">{fl_txt} Всего {fmt(love_msgs)} {plural(love_msgs, ('сообщение', 'сообщения', 'сообщений'))} с признанием и {fmt(hearts)} {plural(hearts, ('сердечко', 'сердечка', 'сердечек'))}. Не засчитаны: неоднозначных {fmt(sum(P[s]['love_ambiguous'] for s in people))}, с отрицанием {fmt(sum(P[s]['love_negated'] for s in people))}, «люблю» не о собеседнике {fmt(sum(P[s]['love_other'] for s in people))}.</p>
 """)
 
+        # 7б. языки — только если заметных языков хотя бы два (в русской переписке карточки нет)
+        LS = S["lang"]
+        if LS["multi"]:
+            per = LS["per"]
+            pc = lambda v: f"{v:.0f}%"  # noqa: E731
+            share_rows = [(esc(lang_name(l)), {s: per[s]["share"].get(l, 0.0) for s in people}, pc, None) for l in LS["sig"]]
+            love_rows = [(f"«люблю» — {esc(lang_name(l))}", {s: per[s]["love"][l] for s in people}, fmt, True)
+                         for l, _ in LS["love"].most_common(8)]
+            main_txt = ", ".join(f"{esc(lang_name(l))} {sh:.0f}%" for l, n, sh in LS["rows"][:4])
+            forms = "; ".join(f"«{esc(f)}» — {c}" for (l, f), c in LS["love_forms"][:6])
+            self.card(f"""
+<p class="kicker">языки переписки</p>
+{self.big(str(len(LS['sig'])), plural(len(LS['sig']), ('язык', 'языка', 'языков')))}
+<p class="note">Чаще всего: {main_txt}.</p>
+{self.vs_table(share_rows, 'доля сообщений')}
+{self.vs_table(love_rows + [
+    ("смешанных сообщений (два языка сразу)", {s: per[s]['mixed'] for s in people}, fmt, None),
+    ("переключений языка", {s: per[s]['switches'] for s in people}, fmt, None),
+], 'признания и смешение')}
+<p class="note">Язык определяется у каждого сообщения по частотным словарям и буквам (ў, қ, ğ, ß, ñ…); узбекский —
+и латиницей, и кириллицей, с апострофами и без. Без языка — {fmt(LS['und'])} {plural(LS['und'], ('сообщение', 'сообщения', 'сообщений'))}
+(эмодзи, «ok», «ахах»). {('Как признавались: ' + forms + '.') if forms else ''}</p>
+""")
+
         # 8. милые слова
         cute_tot = Counter()
         cute_pp = defaultdict(dict)
@@ -1457,6 +1967,9 @@ class Dash:
         # 17. грамотность
         G = S["grammar"]
         smart = max(people, key=lambda s: G[s]["score"])
+        # ошибки по языкам — если у кого-то хотя бы два языка по 100+ слов
+        gram_langs = sorted({l for s in people for l in G[s]["by_lang"]}, key=LANG_LIST.index)
+        gram_langs = gram_langs if len(gram_langs) >= 2 else []
         score_html = "".join(
             f'<div><div class="who">{self.sw(s)}{esc(nm(s))}</div><div class="sn">{G[s]["score"]}</div>'
             f'<div class="meta">из 100</div></div>' for s in people)
@@ -1466,13 +1979,18 @@ class Dash:
 <div class="score">{score_html}</div>
 {self.vs_table([
     ("ошибок на 100 слов", {s: G[s]['err_rate'] for s in people}, lambda v: f"{v:.2f}".replace('.', ','), False),
+    *([("— на других языках", {s: G[s]['intl_errors'] / max(G[s]['words'], 1) * 100 for s in people}, lambda v: f"{v:.2f}".replace('.', ','), False)]
+      if any(G[s]['intl_errors'] for s in people) else []),
+    *[(f"— {esc(LANG_IN.get(l, l))}", {s: G[s]['by_lang'][l]['rate'] if l in G[s]['by_lang'] else None for s in people},
+       lambda v: f"{v:.2f}".replace('.', ','), False) for l in gram_langs],
     ("сленга на 100 слов (щас, чо, норм…)", {s: G[s]['slang_rate'] for s in people}, lambda v: f"{v:.1f}".replace('.', ','), False),
     ("начинает с большой буквы", {s: G[s]['cap'] * 100 for s in people}, lambda v: f"{v:.0f}%", True),
     ("запятая перед «что/если/но…»", {s: G[s]['comma'] * 100 for s in people}, lambda v: f"{v:.0f}%", True),
     ("пишет «ё»", {s: G[s]['yo'] for s in people}, fmt, True),
 ])}
 <p class="note">Это эвристика, а не диктант: ищет частые ошибки («извени», «вообщем», «незнаю», «что то» без дефиса,
-«хочеш» без ь), сленг, заглавные буквы и запятые перед союзами. 40% — ошибки, 25% — запятые, 20% — заглавные, 15% — сленг.</p>
+«хочеш» без ь; «definately», «vieleicht», «propio», «raxmat» и «xozir» вместо «rahmat» и «hozir»), сленг, заглавные буквы
+и запятые перед союзами. Каждое слово проверяется словарём своего языка. 40% — ошибки, 25% — запятые, 20% — заглавные, 15% — сленг.</p>
 """)
 
         # 18. милота
@@ -1688,6 +2206,10 @@ def print_summary(S):
               f"«люблю» {p['love_words']}, смех {p['laugh_msgs']}, вопросов {p['questions']}, "
               f"грамотность {S['grammar'][s]['score']}/100")
     print(f"  дней тишины: {len(S['silent'])}")
+    LS = S.get("lang")
+    if LS and LS["rows"]:
+        print("  языки: " + ", ".join(f"{lang_name(l)} {sh:.0f}%" for l, n, sh in LS["rows"][:6])
+              + (f"; признания: " + ", ".join(f"{lang_name(l)} {n}" for l, n in LS["love"].most_common(6)) if LS["love"] else ""))
 
 
 def main(argv=None):
@@ -1740,6 +2262,9 @@ def main(argv=None):
             k, v = n.split("=", 1)
             overrides[k.strip()] = v.strip()
 
+    if not RULES:
+        print("Нет python/intl_rules.json рядом со скриптом — работают только русские словари "
+              "(признания на других языках и язык сообщений не считаются).", file=sys.stderr)
     chat = load_chat(args.export, args.chat)
     msgs, names = parse_messages(chat, args.day_start, overrides, args.tz)
     S = analyze(msgs, names, args)

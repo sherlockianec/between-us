@@ -91,11 +91,30 @@ test('ласковые слова и обращения на разных язы
   for (const k of ['schatz', 'amore', 'jonim', 'azizim', 'детка']) assert.ok(cute.has(k), k);
 });
 
-test('грамотность считается только по русским словам', async () => {
-  const en = Array.from({ length: 40 }, (_, i) => msg('A', 'this is a long english sentence with many words', `2026-03-01T12:${String(i).padStart(2, '0')}:00`));
-  const R = await run([...en, msg('A', 'незнаю', '2026-03-01T13:00:00'), msg('B', 'ок', '2026-03-01T13:01:00')]);
-  assert.equal(R.grammar.A.words, 1, 'английские слова не входят в знаменатель');
-  assert.equal(R.grammar.A.errors, 1);
+test('грамотность: каждое слово проверяется словарём своего языка', async () => {
+  const t = i => `2026-03-01T12:${String(i).padStart(2, '0')}:00`;
+  const en = Array.from({ length: 40 }, (_, i) => msg('A', 'this is a long english sentence with many words', t(i)));
+  const R = await run([...en,
+    msg('A', 'незнаю', '2026-03-01T13:00:00'),
+    msg('A', 'i definately recieve it, idk', '2026-03-01T13:01:00'),
+    msg('A', 'you should of told me', '2026-03-01T13:02:00'),
+    msg('B', 'raxmat, xozir kelaman', '2026-03-01T13:03:00'),
+    msg('B', 'салом, хозир келаман', '2026-03-01T13:04:00'),
+    msg('B', 'ҳа, қизим, хозир келаман', '2026-03-01T13:05:00'),
+    msg('B', 'бугун уйда ўтирибман, ишлар кўп', '2026-03-01T13:06:00'),
+    msg('B', 'vieleicht morgen, ich weis nicht', '2026-03-01T13:07:00'),
+  ]);
+  const A = R.grammar.A, B = R.grammar.B;
+  assert.equal(A.langWords.g('ru'), 1);
+  assert.ok(A.langWords.g('en') >= 360, 'английские слова проверены и входят в знаменатель');
+  assert.equal(A.errors, 4, 'незнаю + definately + recieve + should of');
+  assert.ok(A.slang >= 1, 'idk — сленг, не ошибка');
+  assert.equal(A.byLang.en.errors, 3);
+  assert.deepEqual([...B.examples.keys()].sort(), ['vieleicht', 'weis', 'xozir', 'raxmat', 'хозир'].sort(),
+    'х вместо ҳ — ошибка, только когда узбекская раскладка под рукой');
+  assert.equal(B.langWords.g('ru'), 0, 'узбекская кириллица не проверяется русскими правилами');
+  assert.ok(B.cat_per1000['другие языки'] > 0);
+  assert.ok(!('другие языки' in R.grammar.A.cat_per1000) || A.cats.g('другие языки') > 0);
 });
 
 test('чувствительные слова на других языках скрывают цитаты', () => {
@@ -207,4 +226,36 @@ test('языки переписки: доли, переключения, эхо,
   assert.equal(M2.lang.multi, false);
   assert.equal(M2.lang.main, 'ru');
   assert.equal(L25.FRAMES.filter(f => f.ch === 'lang' && f.when(M2)).length, 0);
+});
+
+test('словоформы на других языках объединяются, русские — как раньше', () => {
+  const groups = ws => { const m = new Map(); for (const w of ws) { const s = L.stem(L.norm(w)); if (!m.has(s)) m.set(s, []); m.get(s).push(w); } return [...m.values()].map(x => x.join('/')); };
+  const same = ws => assert.equal(groups(ws).length, 1, ws.join(' '));
+  const diff = ws => assert.equal(groups(ws).length, ws.length, ws.join(' '));
+  same(['love', 'loves', 'loved', 'loving']); same(['miss', 'missing', 'missed', 'misses']); same(['baby', 'babies']);
+  same(['liebe', 'lieben', 'liebes']); same(['Schatz', 'Schatzes']);
+  same(['amore', 'amori']); same(['bello', 'bella']); same(['tesoro', 'tesori']);
+  same(['jonim', 'jonimga', 'jonimni', 'jonimsan']); same(['kitoblar', 'kitoblarimizni']); same(['keldi', 'keldim']);
+  same(['жоним', 'жонимга', 'жонимни']); same(['китоблар', 'китобларимизни']);
+  same(['canım', 'canımı']); same(['aşkım', 'aşkımsın']);
+  same(['котик', 'котика', 'котику']);
+  // основы разных языков не склеиваются, русские слова с «узбекскими» окончаниями остаются русскими
+  diff(['amore', 'love', 'liebe']);
+  for (const w of ['карман', 'корни', 'долга', 'ким', 'едим', 'своим']) assert.ok(!L.stem(w).includes(':'), w);
+});
+
+test('язык пары: редкие слова на любом языке', async () => {
+  for (const [w, r] of [['love', 0], ['amore', 0], ['jonim', 0], ['kitob', 0], ['жоним', 0], ['canım', 0], ['котик', 1]]) assert.equal(L.wordRarity(L.norm(w)), r, w);
+  for (const w of ['schnuckiputz', 'pookie', 'cucciolotto', 'lolazorim']) assert.ok(L.wordRarity(L.norm(w)) >= 0.6, w);
+  const ms = []; let i = 0;
+  const add = (from, text) => ms.push(msg(from, text, new Date(Date.UTC(2026, 2, 1, 10) + ++i * 60000).toISOString().slice(0, 19)));
+  for (let k = 0; k < 6; k++) {
+    add('A', 'my little pookie, lolazorim, how are you'); add('B', 'pookie is fine, lolazorim is you');
+    add('A', 'schnuckiputz, ich vermisse dich'); add('B', 'du bist mein schnuckiputz');
+    add('A', 'bugun kitob oʻqidim'); add('B', 'qaysi kitob?');
+  }
+  const R = await run(ms);
+  const words = L.coupleLanguage(R, false).words.map(x => x.w);
+  for (const w of ['pookie', 'schnuckiputz', 'lolazorim']) assert.ok(words.includes(w), w);
+  for (const w of ['kitob', 'you', 'dich', 'little']) assert.ok(!words.includes(w), w);
 });

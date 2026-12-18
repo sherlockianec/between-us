@@ -164,7 +164,7 @@ async function analyze(msgs, names, opt, onProgress) {
     cuteBy = per(() => new Counter()), fillerBy = per(() => new Counter()), emojiBy = per(() => new Counter()),
     stickerBy = per(() => new Counter()), ritualBy = per(() => new Counter()), repeatMsgs = per(() => new Counter()),
     hours = per(() => Array(24).fill(0)), weekday = per(() => Array(7).fill(0)),
-    grammar = per(() => Object.assign(zeros(), { cats: new Counter(), examples: new Counter() })),
+    grammar = per(() => Object.assign(zeros(), { cats: new Counter(), examples: new Counter(), langWords: new Counter(), langErr: new Counter() })),
     greetBy = per(() => new Counter()), agreeBy = per(() => new Counter()), openerBy = per(() => new Counter()), punct = per(zeros),
     topicBy = per(() => new Counter()), emoBy = per(() => new Counter()), laughBy = per(() => new Counter()), lenBy = per(() => []);
   const phrases = new Counter(), phraseBy = {}, questionMsgs = new Counter(), loveDays = new Counter(), firstLove = {};
@@ -323,21 +323,39 @@ async function analyze(msgs, names, opt, onProgress) {
     if (!hidden.has(m.id) && (!longestMsg || toks.length > longestMsg[0])) longestMsg = [toks.length, sid, m.t, text, k];
     // Грамотность (эвристика): ошибки и стиль считаются отдельно.
     const G = grammar[sid];
-    // Грамотность — это проверка русских слов, поэтому делим только на русские слова:
-    // английские, немецкие, узбекские и прочие слова не «разбавляют» и не портят показатель.
-    G.words += toks.filter(t => RU_WORD.test(t)).length;
-    for (const t of toks) {
+    // Грамотность: каждое слово проверяется словарём ошибок своего языка, и делим на слова этих же языков.
+    // Русские проверки — только для русской кириллицы: узбекская и казахская кириллица их не «портят».
+    const ruOff = (lg === 'uz-cyrl' || lg === 'kk') && !LD.langs.includes('ru');
+    const ruW = ruOff ? 0 : toks.filter(t => RU_WORD.test(t)).length;
+    G.words += ruW; if (ruW) G.langWords.inc('ru', ruW);
+    const elangs = LD.langs.filter(l => INTL_ERRORS[l]);
+    if (elangs.length) {
+      const kb = elangs.includes('uz-cyrl') && /[ўқғҳ]/.test(low);
+      for (const l of elangs) {
+        const cyr = l === 'uz-cyrl', D = INTL_ERRORS[l], SL = INTL_SLANG_SETS[l];
+        let n = 0;
+        for (const t of toks) {
+          if (cyr !== IS_CYR.test(t) || !/\p{L}/u.test(t)) continue;
+          n++;
+          if (D.has(t) || (kb && cyr && UZC_ERRORS_KB.has(t))) { G.cats.inc(INTL_ERR_CAT); G.errors++; G.examples.inc(t); G.langErr.inc(l); }
+          if (SL && SL.has(t)) G.slang++;
+        }
+        if (l === 'en') for (const mm of low.matchAll(EN_OF_RE)) { G.cats.inc(INTL_ERR_CAT); G.errors++; G.examples.inc(mm[0]); G.langErr.inc(l); }
+        G.words += n; G.langWords.inc(l, n);
+      }
+    }
+    if (!ruOff) for (const t of toks) {
       for (const c of ['слитно/раздельно', 'орфография']) if (ERROR_SETS[c] && ERROR_SETS[c].has(t)) { G.cats.inc(c); G.errors++; G.examples.inc(t); }
       if (NO_SOFT_SIGN_RE.test(t) && !NO_SOFT_SIGN_OK.has(t) && toks.includes('ты')) { G.cats.inc('мягкий знак'); G.errors++; G.examples.inc(t); }
       if (SLANG_WORDS.has(t)) G.slang++;
     }
-    const hy = low.match(NO_HYPHEN_RE);
+    const hy = ruOff ? null : low.match(NO_HYPHEN_RE);
     if (hy) { G.cats.inc('дефис', hy.length); G.errors += hy.length; hy.forEach(x => G.examples.inc(x.trim())); }
     if (toks.length >= 3) {
       const fl = [...text.trim()].find(c => LETTER.test(c));
       if (fl) { G.cap_total += 1; G.cap_ok += isUpper(fl) ? 1 : 0; }
     }
-    for (const mm of text.toLowerCase().matchAll(COMMA_CONJ_RE)) { G.comma_total += 1; G.comma_ok += mm[1] ? 1 : 0; }
+    if (!ruOff) for (const mm of text.toLowerCase().matchAll(COMMA_CONJ_RE)) { G.comma_total += 1; G.comma_ok += mm[1] ? 1 : 0; }
     if (/ё/i.test(text)) G.yo += 1;
   }
   if (onProgress) onProgress(1);
@@ -399,6 +417,9 @@ async function analyze(msgs, names, opt, onProgress) {
     const G = grammar[s], P = pp[s], w = Math.max(G.words, 1);
     G.err_per1000 = G.errors / w * 1000; G.slang_per1000 = G.slang / w * 1000;
     G.cat_per1000 = Object.fromEntries(ERR_CATS.map(c => [c, G.cats.g(c) / w * 1000]));
+    if (G.cats.g(INTL_ERR_CAT)) G.cat_per1000[INTL_ERR_CAT] = G.cats.g(INTL_ERR_CAT) / w * 1000;
+    // по языкам: ошибок на 1000 слов этого языка (только где слов хватает)
+    G.byLang = Object.fromEntries([...G.langWords].filter(([, n]) => n >= 100).map(([l, n]) => [l, { words: n, errors: l === 'ru' ? G.errors - G.cats.g(INTL_ERR_CAT) : G.langErr.g(l), per1000: (l === 'ru' ? G.errors - G.cats.g(INTL_ERR_CAT) : G.langErr.g(l)) / n * 1000 }]));
     G.cap = G.cap_total ? G.cap_ok / G.cap_total : null;
     G.comma = G.comma_total >= 5 ? G.comma_ok / G.comma_total : null;
     // Индекс аккуратности (эвристика): только ошибки и запятые. Сленг и строчные буквы — это стиль, не ошибки.
@@ -433,3 +454,13 @@ async function analyze(msgs, names, opt, onProgress) {
     total: real.length, totalFwd: fwd.length, firstMsg: real[0], lastMsg: real[real.length - 1], daysTotal: byDay.size,
   };
 }
+
+// Строки таблиц грамотности: категории ошибок (с «другими языками», только если такие ошибки есть)
+// и ошибки по каждому языку, если хотя бы у одного человека два языка по 100+ слов.
+function gramCats(G, people) { return people.some(s => G[s].cats.g(INTL_ERR_CAT)) ? [...ERR_CATS, INTL_ERR_CAT] : ERR_CATS; }
+function gramLangs(G, people) {
+  const ls = new Set();
+  for (const s of people) for (const l of Object.keys(G[s].byLang || {})) ls.add(l);
+  return ls.size >= 2 ? LANG_LIST.filter(l => ls.has(l)) : [];
+}
+const gramLangVal = (G, s, l) => { const x = (G[s].byLang || {})[l]; return x ? x.per1000 : null; };

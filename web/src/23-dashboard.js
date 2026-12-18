@@ -330,7 +330,8 @@ ${stCols ? `<p class="kicker" style="margin-top:20px">любимые стике�
 <div class="score">${people.map(s => `<div><div class="who">${sw(s)}${esc(nm(s))}</div><div class="sn">${G[s].score}</div><div class="meta">из 100</div></div>`).join('')}</div>
 ${vsTable([
     ['ошибок на 1000 слов', by(s => G[s].err_per1000), f1, false],
-    ...ERR_CATS.map(c => [`— ${c}`, by(s => G[s].cat_per1000[c]), f1, null]),
+    ...gramCats(G, people).map(c => [`— ${c}`, by(s => G[s].cat_per1000[c] || 0), f1, null]),
+    ...gramLangs(G, people).map(l => [`ошибок на 1000 слов ${LANG_IN[l]}`, by(s => gramLangVal(G, s, l)), f1, false]),
     ['запятая перед «что/если/но…»', by(s => G[s].comma == null ? null : G[s].comma * 100), pct, true],
   ])}
 <p class="kicker" style="margin-top:18px">стиль (не ошибки)</p>
@@ -340,7 +341,8 @@ ${vsTable([
     ['пишет «ё»', by(s => G[s].yo), fmt, null],
   ])}
 <p class="note">Это эвристика, а не диктант: ищет частые ошибки по словарю («извени», «вообщем», «незнаю»), «что то» без дефиса
-и «ты хочеш» без ь. Индекс = 65% ошибки на 1000 слов + 35% запятые. Сленг, строчные буквы и «щас» — это стиль, за них баллы не снимаются.${lowG ? ' Меньше 300 слов у кого-то — сравнение ненадёжно.' : ''}</p>`);
+и «ты хочеш» без ь, а на других языках — частые ошибки вроде «definately», «vieleicht», «propio», «raxmat» и «xozir» вместо «rahmat» и «hozir».
+Каждое слово проверяется словарём своего языка; узбекская кириллица не проверяется русскими правилами. Индекс = 65% ошибки на 1000 слов + 35% запятые. Сленг, строчные буквы и «щас» — это стиль, за них баллы не снимаются.${lowG ? ' Меньше 300 слов у кого-то — сравнение ненадёжно.' : ''}</p>`);
 
   // 18. милота
   const cuteL = leaderOf(by(s => P[s].cute_score)), cuteLead = cuteL.sid || people[0];
