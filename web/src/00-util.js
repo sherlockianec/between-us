@@ -87,7 +87,12 @@ const LAUGH_TOKEN_RE = new RegExp('^(?:(?=[ах]*ах)(?=[ах]*ха)[ах]{4,}|
 const NORM_NEED = /[ё\u0300-\u036f\u02bb\u02bc\u2018\u2019`]/u;
 const norm = s => { s = s.toLowerCase(); return NORM_NEED.test(s) ? s.normalize('NFC').replace(/ё/g, 'е').replace(/[ʻʼ‘’`]/g, "'") : s; };
 // «люблююю» → «люблю», «ооочень» → «очень», «sooo» → «so»: 3+ одинаковых буквы подряд сжимаются до одной.
-const squeeze = w => w.replace(/(\p{L})\1{2,}/gu, '$1');
+// Быстрый путь: регулярка запускается, только если в строке вообще есть три одинаковых символа подряд.
+const SQUEEZE_RE = /(\p{L})\1{2,}/gu;
+const squeeze = w => {
+  for (let i = 2; i < w.length; i++) { const c = w.charCodeAt(i); if (c === w.charCodeAt(i - 1) && c === w.charCodeAt(i - 2)) return w.replace(SQUEEZE_RE, '$1'); }
+  return w;
+};
 const tokens = text => (text.match(WORD_RE) || []).map(norm);
 const median = a => { if (!a.length) return null; const s = Float64Array.from(a).sort(); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const mean = a => a.length ? sum(a) / a.length : 0;

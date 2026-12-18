@@ -23,11 +23,15 @@ const EMO_RE = Object.entries(EMOTIONS).map(([k, v]) => [k, v.re ? new RegExp(`$
 const anyOf = (list, flags) => new RegExp(list.map(rx => rx.source).join('|'), flags);
 const EMO_ANY = anyOf(EMO_RE.filter(x => x[1]).map(x => x[1]), 'u');
 const RIT_ANY = anyOf(RITUALS_RE.map(x => x[1]), 'iu');
-const LOVE_INTL_ANY = anyOf(LOVE_INTL.flatMap(([, a, b]) => (b ? [a, b] : [a])), 'u');
+// Правило признаний проверяется, только если в сообщении есть буквы его алфавита (это быстрее общей «любой из» регулярки).
+const HAS_LAT = /[a-zà-öø-ÿßœçğışñ]/u, HAS_CYR = /[а-яёўқғҳіүөәңұһӯҷ]/u;
 // Темы и ласковые слова зависят только от слова, поэтому результат запоминается для каждого слова.
 const TOPIC_CACHE = new Map(), CUTE_CACHE = new Map();
 const memo = (cache, k, f) => { let v = cache.get(k); if (v === undefined) { v = f(k); if (cache.size < 300000) cache.set(k, v); } return v; };
 const topicsOf = t => memo(TOPIC_CACHE, t, w => new Set(TOPIC_RE.filter(([, rx]) => rx.test(w)).map(x => x[0])));
+// Ласковые обращения из нескольких слов («gullar malikasi», «mon amour») — по всему сообщению.
+const CUTE_PHRASE_RE = Object.entries(CUTE_PHRASES).map(([k, v]) => [k, new RegExp(NL + '(?:' + v + ')' + NR, 'gu')]);
+const CUTE_PHRASE_ANY = anyOf(CUTE_PHRASE_RE.map(x => x[1]), 'u');
 const cuteOf = t => memo(CUTE_CACHE, t, w => { const x = CUTE_RE.find(([, rx]) => rx.test(w)); return x ? x[0] : null; });
 
 // ── Признания в любви ──
@@ -36,22 +40,36 @@ const cuteOf = t => memo(CUTE_CACHE, t, w => { const x = CUTE_RE.find(([, rx]) =
 function classifyLove(text) {
   const low = norm(text);
   let love = 0, amb = 0, neg = 0, other = 0;
-  const intl = LOVE_INTL_ANY.test(low);
-  for (const sentRaw of low.split(/(?<=[.!?;\n…])/u)) {
+  // langs: язык → сколько признаний; forms: как именно написано («seni juda sevaman», «ti amo»)
+  let langs = null, forms = null;
+  const hit = (lang, form, n = 1) => { (langs ||= {})[lang] = (langs[lang] || 0) + n; if (form) (forms ||= []).push(form.trim().replace(/\s+/g, ' ')); };
+  // сначала — какие правила вообще могут сработать в этом сообщении (обычно ни одно)
+  // «люблююю», «sevamaaan», «ti amooo» → обычная форма (3+ одинаковых буквы сжимаются)
+  const sq = squeeze(low), lat = HAS_LAT.test(sq), cyr = HAS_CYR.test(sq);
+  const rx1 = re => { re.lastIndex = 0; const r = re.test(sq); re.lastIndex = 0; return r; };
+  const active = !(lat || cyr) ? [] : LOVE_INTL.filter(([, re, negRe, abc, gate]) =>
+    (abc === 'lat' ? lat : abc === 'cyr' ? cyr : true) && (!gate || gate.test(sq)) && (rx1(re) || (negRe && rx1(negRe))));
+  for (const sentRaw of sq.split(/(?<=[.!?;\n…])/u)) {
     const sent = sentRaw.replace(URL_RE, ' ');
     if (!sent.trim()) continue;
     const q = sent.includes('?');
-    const tk = tokens(sent).map(squeeze);
-    for (const m of sent.matchAll(LOVE_EN_RE)) { if (m[1]) neg++; else love++; }
-    if (LOVE_PHRASE_RE.test(sent)) { /(?<![а-яa-z])не (влюбл|без ума)/u.test(sent) ? neg++ : love++; }
+    const tk = tokens(sent); // текст уже сжат
+    for (const m of sent.matchAll(LOVE_EN_RE)) { if (m[1]) neg++; else { love++; hit('en', m[0]); } }
+    if (LOVE_PHRASE_RE.test(sent)) { if (/(?<![а-яa-z])не (влюбл|без ума)/u.test(sent)) neg++; else { love++; hit('ru', sent.match(LOVE_PHRASE_RE)[0]); } }
     // другие языки: сначала вырезаем отрицания, потом считаем признания
     const love0 = love;
-    if (intl) for (const [, re, negRe] of LOVE_INTL) {
+    for (const [lang, re, negRe] of active) {
       const s2 = negRe ? sent.replace(negRe, () => { neg++; return ' · '; }) : sent;
-      const n = count(s2, re);
-      if (n) { if (q) amb += n; else love += n; }
+      re.lastIndex = 0;
+      for (const m of s2.matchAll(re)) { if (q) amb++; else { love++; hit(lang, m[0]); } }
     }
-    if (love === love0 && tk.some(w => LOVE_SOLO.has(w)) && tk.every(w => LOVE_SOLO_FREE.has(w))) { if (q) amb++; else love++; }
+    if (love === love0 && tk.length && tk.length <= 12) {
+      const j = tk.join(' ');
+      // «men ham sevaman», «juda yaxshi koraman ❤️», «seviyorum» — всё сообщение состоит из связок и глагола
+      if (LOVE_SOLO_RE.test(j)) { if (q) amb++; else { love++; hit(/seviy|sevyor/.test(j) ? 'tr' : /сүйемін|суйемин/.test(j) ? 'kk' : 'uz', j); } }
+      // «143», «ly», «tvb», «ss» — только если это всё сообщение
+      else if (tk.length === 1 && LOVE_ABBR_SOLO.has(tk[0])) { if (q) amb++; else { love++; hit(LOVE_ABBR_LANG[tk[0]] || 'en', tk[0]); } }
+    }
     for (let i = 0; i < tk.length; i++) {
       if (!LOVE_VERBS.has(tk[i])) continue;
       const before = tk.slice(Math.max(0, i - 2), i);
@@ -59,15 +77,16 @@ function classifyLove(text) {
       const negated = before.some(w => NEGATIONS.has(w)) || (i >= 3 && NEGATIONS.has(tk[i - 3]) && LOVE_OBJECTS.has(tk[i - 2]));
       const hasObj = tk.slice(Math.max(0, i - 3), i + 4).some(w => LOVE_OBJECTS.has(w));
       const next = tk[i + 1];
+      const ruForm = () => tk.slice(Math.max(0, i - 3), i + 4).filter(w => LOVE_OBJECTS.has(w) || LOVE_VERBS.has(w) || w === 'я').join(' ');
       if (tk.includes('ли')) { amb++; continue; }
       if (negated) { neg++; continue; }
-      if (hasObj) { doubt ? amb++ : love++; continue; }
+      if (hasObj) { if (doubt) amb++; else { love++; hit('ru', ruForm()); } continue; }
       if (next && (LOVE_OTHER_OBJECT.has(next) || !FREE.has(next))) { other++; continue; }
-      if (tk.every(w => FREE.has(w))) { doubt ? amb++ : love++; } else amb++;
+      if (tk.every(w => FREE.has(w))) { if (doubt) amb++; else { love++; hit('ru', ruForm()); } } else amb++;
     }
   }
   const kind = love ? 'love' : amb ? 'ambiguous' : neg ? 'negated' : other ? 'other' : null;
-  return { kind, n: love ? 1 : 0, occ: love, amb, neg, other };
+  return { kind, n: love ? 1 : 0, occ: love, amb, neg, other, langs, forms };
 }
 
 function makeFillers(list) {
@@ -239,13 +258,23 @@ async function analyze(msgs, names, opt, onProgress) {
     for (const [en, rx, es] of EMO_RE) {
       if ((emoText && rx && rx.test(lowJ)) || em.some(e => es.has(first(e))) || (en === 'юмор' && laughSet.size)) { emoBy[sid].inc(en); M.emos.inc(en); }
     }
-    let cuteHit = false;
+    let cuteHit = false, inPhrase = null;
+    if (CUTE_PHRASE_ANY.test(lowJ)) {
+      // слова внутри найденной фразы («hayotim» в «hayotim bog'ining sarvi ravoni») второй раз не считаются
+      const starts = []; let o = 0; for (const t of toks) { starts.push(o); o += t.length + 1; }
+      for (const [label, rx] of CUTE_PHRASE_RE) for (const x of lowJ.matchAll(rx)) {
+        cuteBy[sid].inc(label); P.cute += 1; M.cute.inc(sid); cuteHit = true;
+        inPhrase ||= new Set();
+        starts.forEach((s, i) => { if (s >= x.index && s < x.index + x[0].length) inPhrase.add(i); });
+      }
+    }
     const clean = [];
-    for (const t of toks) {
+    for (let ti = 0; ti < toks.length; ti++) {
+      const t = toks[ti];
       if (laughSet.has(t) || LAUGH_TOKEN_RE.test(t)) continue;
       clean.push(t);
       allWordsBy[sid].inc(t);
-      const label = cuteOf(t);
+      const label = inPhrase && inPhrase.has(ti) ? null : cuteOf(t);
       if (label) { cuteBy[sid].inc(label); P.cute += 1; M.cute.inc(sid); cuteHit = true; }
       if (t.length > 1 && !stop.has(t) && !isIgnored(t) && !/^\d+$/.test(t)) { wordsBy[sid].inc(t); M.wordsC.inc(t); }
     }

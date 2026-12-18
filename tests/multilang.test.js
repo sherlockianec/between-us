@@ -104,3 +104,60 @@ test('чувствительные слова на других языках с�
   }
   assert.ok(!L.SENSITIVE_RE.test('ti amo tanto'));
 });
+
+test('признания с ошибками и в разговорном написании', () => {
+  const love = [
+    // узбекский: апостроф, o'/u/ö, x/h, sh/w/ş, пропущенные гласные, растянутые буквы, русская раскладка, реформа 2026
+    "seni yaxshi ko'raman", 'seni yaxshi koraman', 'seni yaxshi kuraman', 'seni yaxşi köraman', 'seni yahshi koraman',
+    'seni yaxwi koraman', 'sni svaman', 'seni sevamaaan', 'sevaman seni', 'menam sevaman', 'sani yaxshi koraman', 'seni yaxshikoraman',
+    'сени яхши кураман', 'сени яхши кораман', 'яхши кўраман', 'senga oshiqman',
+    // русский: разговорное и латиницей
+    'я тя лю', 'лублю тибя', 'лав ю', 'люблююю тебя', 'ya tebya lyublyu', 'lublu tebya',
+    // en, de, it, es, fr, tr
+    'i luv u', 'i wuv u', 'iloveyou', 'i <3 u', 'ich lieb dir', 'i lieb di', 'hdgggdl', 'tiamo', 'ti voglio bn', 'tvttb',
+    'te kiero', 'tqmm', 'je taime', "j't'aime", 'je te kiffe', 'seviyom', 'seni seviyorm', 'svyrm',
+    // казахский, киргизский, таджикский
+    'сені сүйемін', 'жаксы коремин сени', 'сени сүйөм', 'туро дӯст медорам',
+    // сокращения — только целым сообщением
+    '143', 'ly',
+  ];
+  for (const t of love) assert.equal(L.classifyLove(t).kind, 'love', t);
+  const not = {
+    'seni sevmiman': 'negated', 'seni yomon koraman': 'negated', "je t'aime pas": 'negated', 'ne lyublyu tebya': 'negated',
+    'meni sevasanmi?': null, 'men pitsani yaxshi koraman': null, "ko'raman": null, 'ta': null, 'ss': null, 'у меня 143 рубля': null,
+  };
+  for (const [t, k] of Object.entries(not)) assert.equal(L.classifyLove(t).kind, k, t);
+});
+
+test('признание помнит язык и форму', () => {
+  const r = L.classifyLove('Seni juda sevaman! I love you. Ti amo');
+  assert.deepEqual({ ...r.langs }, { uz: 1, en: 1, it: 1 });
+  assert.deepEqual([...r.forms].sort(), ['i love you', 'seni juda sevaman', 'ti amo']);
+  assert.deepEqual({ ...L.classifyLove('Я тебя люблю').langs }, { ru: 1 });
+});
+
+test('узбекские ласковые слова: все написания и окончания', async () => {
+  const pets = {
+    jonim: ['jonim', 'jonginam', 'жоним', 'jonimsan'], asalim: ['asalginam', 'asaljonim', 'асалим'], "bag'rim": ['bagrim', 'bağrim'],
+    farishtam: ['farishtam', 'farishtajonim'], "sog'inchim": ['soginchim'], qalbim: ['kalbim'], hayotim: ['xayotim', 'ҳаётим', 'хаётим', 'hayotginam'],
+    "pariro'yim": ['pariroyim'], "munchog'im": ['munchogim'], xonzodam: ['honzodam'], "g'uncham": ['guncham'], quyoshim: ['kuyoshim'],
+    malagim: ['malagim'], yosumanim: ['yosumanim'], pariruhsoram: ['pariruhsoram'], tilsimim: ['tilsimim'], parivash: ['parivash'],
+  };
+  for (const [label, forms] of Object.entries(pets)) for (const f of forms) assert.equal(L.cuteOf(L.norm(f)), label, f);
+  // обычные слова и имена без притяжательного окончания — не ласка
+  for (const w of ['jon', 'olam', 'aziza', 'durdona', 'tilla', 'dildora', 'baxtimga', 'umrimda', 'gul', 'nur']) assert.equal(L.cuteOf(w), null, w);
+  // фразы из нескольких слов считаются один раз, слова внутри — не повторно
+  const R = await run([msg('A', "hayotim bog'ining sarvi ravoni"), msg('A', 'gullar malikasi'), msg('B', 'olamim chirogi'), msg('B', 'гуллар маликаси'),
+    msg('A', 'nafis niholim'), msg('B', 'oromim bekasi ❤️'), msg('A', 'mon cœur'), msg('B', 'my love')]);
+  assert.deepEqual(Object.fromEntries(R.cuteBy.A), { "hayotim bog'ining sarvi ravoni": 1, 'gullar malikasi': 1, 'nafis niholim': 1, 'mon cœur': 1 });
+  assert.deepEqual(Object.fromEntries(R.cuteBy.B), { "olamim chirog'i": 1, 'gullar malikasi': 1, 'oromim bekasi': 1, 'my love': 1 });
+});
+
+test('ритуалы в разговорном написании', async () => {
+  const R = await run([msg('A', 'xayirli tong'), msg('A', 'sogindim'), msg('A', 'sog‘invopman'), msg('B', 'gud mrng'), msg('B', 'спок ночи'),
+    msg('B', 'spasibo'), msg('A', 'uzur'), msg('A', 'thnx'), msg('B', 'mwah'), msg('B', 'quchoqlayman')]);
+  const a = R.ritualBy.A, b = R.ritualBy.B;
+  assert.equal(a.get('доброе утро'), 1); assert.equal(a.get('скучаю'), 2); assert.equal(a.get('прости'), 1); assert.equal(a.get('спасибо'), 1);
+  assert.equal(b.get('доброе утро'), 1); assert.equal(b.get('спокойной ночи'), 1); assert.equal(b.get('спасибо'), 1);
+  assert.equal(b.get('целую'), 1); assert.equal(b.get('обнимаю'), 1);
+});

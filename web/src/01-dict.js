@@ -155,24 +155,20 @@ const CUTE_WORDS = {
   // it
   'amore': `amore|amoruccio|amorino|amorina|amor|amour|amorcito`,
   'tesoro': `tesoro|tesorino|tesorina|piccola|piccolo|piccolina|piccolino|cucciol[oa]|cucciolott[oa]|patatin[oa]|stellina|bimba|cariño|carino|chéri|chérie|cherie|chouchou`,
-  // uz (латиница и кириллица)
-  'jonim': `jon(im|ginam|ginim|ginam|jonim|imsan|imga|imni)|жон(им|гинам|гиним|жоним|имсан|имга|имни)`,
-  'azizim': `aziz(im|am|imsan|imga|ginam)|азиз(им|ам|имсан|имга|гинам)`,
-  'sevgilim': `sevgil(im|imsan|imga|imni)|севгил(им|имсан|имга|имни)`,
-  'asalim': `asal(im|ginam|jon|imsan)|асал(им|гинам|жон|имсан)`,
-  'shirinim': `shirin(im|gina|ginam|toy|imsan)|ширин(им|гина|гинам|той|имсан)`,
-  'quyoshim': `quyosh(im|ginam)|қуёш(им|гинам)|куёш(им|гинам)`,
-  'yuragim': `yurag(im|ginam)|юраг(им|гинам)`,
-  "qo'zichog'im": `qo'zichog'im|qozichogim|qo'zim|қўзичоғим|қўзим`,
-  'hayotim': `hayot(im|ginam|imsan)|ҳаёт(им|гинам|имсан)|хаёт(им|гинам)`,
-  'malikam': `malika(m|jon)|малика(м|жон)|prinzessin|principessa|princess`,
+  'princess': `princess|prinzessin|principessa|princesa|princesse|prenses${L}*`,
   // tr
-  'aşkım': `aşkım|askim|aşkim|canım|canim|bebeğim|bebegim|tatlım|tatlim|hayatım|hayatim`,
+  'aşkım': `aşkım|askim|aşkim|askm|ajkm|canım|canim|cnm|bebeğim|bebegim|tatlım|tatlim|hayatım|hayatim`,
+  'birtanem': `birtanem|bitanem|gülüm|gulum|kuzum|balım|balim|yavrum|meleğim|melegim|güzelim|guzelim`,
+  // ru (добавлено), kk, tg
+  'золотко': `золотк${L}*|золотце|муся|мусь${L}*`,
+  'жаным': `жаным|жаным${L}*|zhanym|janym|күнім|куним|ботам|балапаным|жаным-ау`,
+  // Узбекские ласковые слова (их больше ста, со всеми вариантами написания) — в 01-intl.js
 };
 
 // Признания в любви: глагол рядом с «тебя/you», без отрицания перед глаголом.
-const LOVE_VERBS = new Set(words('люблю обожаю'));
-const LOVE_OBJECTS = new Set(words('тебя тя'));
+// Разговорные и ошибочные формы: «лю тебя», «я тя лю», «лублю тибя», «любю».
+const LOVE_VERBS = new Set(words('люблю обожаю лю лублю любю люблу лючу'));
+const LOVE_OBJECTS = new Set(words('тебя тя тибя тбя тея тебяя'));
 // Слова, из которых может состоять «голое» признание: «и я тебя», «люблю очень-очень», «я тоже люблю»
 const LOVE_FREE_WORDS = new Set(words(`я тоже и тебя тя очень сильно так безумно больше всех на свете всего сердца
   жизни очень-очень оч да ну а еще сильнее бесконечно до луны обратно навсегда всегда тож тожи ты знаешь
@@ -181,39 +177,42 @@ const NEGATIONS = new Set(words('не нет никогда ни'));
 // После «люблю» — это не признание собеседнику: «люблю его», «люблю это», «люблю, когда…»
 const LOVE_OTHER_OBJECT = new Set(words(`его ее их маму папу родителей брата сестру кота собаку это эту этот эти
   такое такие так как что чтоб чтобы тот ту то те твою твоего твой твои себя всех вас`));
-const LOVE_PHRASE_RE = /(?<![а-яa-z])(влюбл[её]н[а-я]* в тебя|влюбилась в тебя|влюбился в тебя|без ума от тебя)(?![а-яa-z])/u;
+const LOVE_PHRASE_RE = /(?<![а-яa-z])(влюбл[её]н[а-я]* в тебя|влюбилась в тебя|влюбился в тебя|без ума от тебя|втюрил(?:ся|ась) в тебя)(?![а-яa-z])/u;
 const LOVE_EN_RE = /(?<![a-z'])(?:i\s+)?(?:(don'?t|do not|never)\s+)?(?:love|luv)\s+(?:you|u|ya)(?![a-z])|(?<![a-z])(ily|ilu|ilysm)(?![a-z])/giu;
 
-// Признания на других языках: [язык, признание, отрицание]. Текст уже нормализован (нижний регистр, апостроф «'»).
-// Сначала из предложения вырезается отрицание («ich liebe dich nicht», «non ti amo», «sevmayman»),
-// потом считаются признания. Вопрос («ti amo?») — неоднозначно, как и в русском.
+// Признания на других языках: [код языка, признание, отрицание, алфавит]. Алфавит ('lat', 'cyr', 'any') — чтобы не гонять
+// латинские правила по кириллическому сообщению и наоборот. Текст уже нормализован (нижний регистр, апостроф «'»,
+// 3+ одинаковых буквы сжаты: «ti amooo» → «ti amo»). Сначала из предложения вырезается отрицание («ich liebe dich nicht»,
+// «non ti amo», «je t'aime pas»), потом считаются признания. Вопрос («ti amo?») — неоднозначно, как и в русском.
+// Коды — те же, что у определителя языка (02-lang.js). Узбекский, казахский, киргизский и таджикский добавляет 01-intl.js.
 const LOVE_RX = s => new RegExp(NL + '(?:' + s + ')' + NR, 'gu');
-const UZ_MOD = "(?:(?:juda|ham|xam|qattiq|ko'p|kop|chin\\s+dildan|jonimdan|cheksiz|shunaqa|shunday|hammadan)\\s+)*";
-const UZC_MOD = '(?:(?:жуда|ҳам|хам|қаттиқ|кўп|чин\\s+дилдан|жонимдан|чексиз|шунақа|шундай|ҳаммадан)\\s+)*';
-const UZ_V = "(?:sevaman|sevaman-ku|yax?shi\\s+(?:ko'?|ku)raman|ya[xh]shi\\s+(?:ko'?|ku)raman|sevib\\s+qoldim)";
-const UZC_V = '(?:севаман|яхши\\s+к[ўу]раман|севиб\\s+қолдим)';
 const LOVE_INTL = [
-  ['en', LOVE_RX("(?:i'm|i\\s+am|im)\\s+(?:so\\s+)?(?:madly\\s+)?in\\s+love\\s+with\\s+you|i\\s+adore\\s+you|lysm"),
-    LOVE_RX("(?:not|never)\\s+(?:been\\s+)?in\\s+love\\s+with\\s+you|(?:don't|do\\s+not)\\s+adore\\s+you")],
-  ['de', LOVE_RX('(?:ich\\s+)?lieb(?:e)?\\s+dich|(?:ich\\s+)?hab(?:e)?\\s+dich\\s+(?:so\\s+|sehr\\s+|ganz\\s+|total\\s+|unendlich\\s+|mega\\s+|voll\\s+|auch\\s+)*lieb|(?:ich\\s+)?bin\\s+(?:so\\s+)?(?:in\\s+dich\\s+verliebt|verliebt\\s+in\\s+dich)|hdl|hdgdl|hdmdl|ild'),
-    LOVE_RX('lieb(?:e)?\\s+dich\\s+(?:\\p{L}+\\s+)?nicht|hab(?:e)?\\s+dich\\s+(?:\\p{L}+\\s+)?nicht\\s+(?:mehr\\s+)?lieb|(?:nicht|nie)\\s+(?:mehr\\s+)?(?:in\\s+dich\\s+)?verliebt|nicht\\s+(?:mehr\\s+)?(?:lieb(?:e)?)\\s+dich')],
-  ['it', LOVE_RX("ti\\s+amo|t'amo|ti\\s+voglio\\s+(?:tanto\\s+|così\\s+|cosi\\s+|troppo\\s+|un\\s+mondo\\s+di\\s+)?bene|ti\\s+adoro|tvb|tvtb|tvtttb|tvukdb|sono\\s+(?:così\\s+|cosi\\s+)?innamorat[oa]\\s+di\\s+te"),
-    LOVE_RX("non\\s+(?:ti\\s+amo|t'amo|ti\\s+voglio\\s+(?:più\\s+|piu\\s+)?bene|ti\\s+adoro|sono\\s+(?:più\\s+|piu\\s+)?innamorat[oa]\\s+di\\s+te)")],
-  ['uz', LOVE_RX(`(?:seni|sizni|seniyam|sizniyam)\\s+${UZ_MOD}${UZ_V}|${UZ_V}\\s+(?:seni|sizni)|men\\s+(?:ham|xam)\\s+(?:seni\\s+|sizni\\s+)?${UZ_MOD}${UZ_V}|seni\\s+sevib\\s+qoldim`),
-    LOVE_RX("sevmayman|sevmay\\s+qoldim|ya[xh]shi\\s+(?:ko'?|ku)rmayman")],
-  ['uz-cyr', LOVE_RX(`(?:сени|сизни|сениям|сизниям)\\s+${UZC_MOD}${UZC_V}|${UZC_V}\\s+(?:сени|сизни)|мен\\s+(?:ҳам|хам)\\s+(?:сени\\s+|сизни\\s+)?${UZC_MOD}${UZC_V}`),
-    LOVE_RX('севмайман|севмай\\s+қолдим|яхши\\s+к[ўу]рмайман')],
-  ['es-pt', LOVE_RX('te\\s+(?:quiero|amo|adoro)|tqm|tkm|estoy\\s+enamorad[oa]\\s+de\\s+ti|eu\\s+te\\s+amo|amo\\s+você|amo\\s+voce|te\\s+amo\\s+muito'),
-    LOVE_RX('(?:no|não|nao)\\s+te\\s+(?:quiero|amo|adoro)|ya\\s+no\\s+te\\s+(?:quiero|amo)')],
-  ['fr', LOVE_RX("je\\s+t'aime|j\\s*t'aime|jtm|je\\s+t'adore|t'aime\\s+fort|je\\s+suis\\s+amoureu(?:x|se)\\s+de\\s+toi"),
-    LOVE_RX("je\\s+ne\\s+t'aime\\s+(?:pas|plus)|je\\s+t'aime\\s+(?:pas|plus)|t'aime\\s+pas")],
-  ['tr', LOVE_RX('seni\\s+(?:çok\\s+|cok\\s+)*(?:seviyorum|seviyom)|(?:seviyorum|seviyom)\\s+seni|sana\\s+aşığım|aşığım\\s+sana|sni\\s+svyrm'),
-    LOVE_RX('(?:seni\\s+)?sevmiyorum')],
+  ['ru', LOVE_RX('лав\\s*ю|ай\\s*лав\\s*ю|айлавью|лавью|ялюблютебя|ятебялюблю|люблютебя|тебялюблю|лютебя|ятялю'), null, 'cyr', /лав|лю/u],
+  ['ru-latn', LOVE_RX("(?:ya\\s+|ja\\s+)?(?:tebya|tebia|tebja|tibya|tya|tja)\\s+(?:o?chen'?\\s+|silno\\s+|tozhe\\s+)*(?:lyublyu|liubliu|lublu|lyublu|ljublju|lublyu|lyu|obozhayu)|(?:ya\\s+|ja\\s+)?(?:lyublyu|liubliu|lublu|lyublu|ljublju|lublyu|lyu|obozhayu)\\s+(?:tebya|tebia|tebja|tibya|tya|tja)"),
+    LOVE_RX("ne\\s+(?:lyublyu|liubliu|lublu|lyublu|ljublju|lublyu)|razlyubil[a]?"), 'lat'],
+  ['en', LOVE_RX("(?:i'm|i\\s+am|im)\\s+(?:so\\s+)?(?:madly\\s+)?in\\s+love\\s+with\\s+(?:you|u)|i\\s+adore\\s+(?:you|u)|lysm|ilym|ilysfm|ilyy|iloveyou|iloveu|" +
+    "i\\s+(?:wuv|lub|lov|lav|lurv)\\s+(?:you|u|yu|ya)|wuv\\s+(?:u|you)|ai\\s+lav\\s+yu|i\\s*<3\\s*(?:u|you)"),
+    LOVE_RX("(?:not|never)\\s+(?:been\\s+)?in\\s+love\\s+with\\s+(?:you|u)|(?:don't|dont|do\\s+not)\\s+adore\\s+you"), 'lat'],
+  ['de', LOVE_RX('(?:ich\\s+|i\\s+)?lieb(?:e)?\\s+(?:dich|di|dir)|(?:ich\\s+|i\\s+)?hab(?:e)?\\s+(?:dich|di)\\s+(?:so\\s+|sehr\\s+|ganz\\s+|total\\s+|unendlich\\s+|mega\\s+|voll\\s+|auch\\s+)*lieb|' +
+    '(?:ich\\s+)?bin\\s+(?:so\\s+)?(?:in\\s+dich\\s+verliebt|verliebt\\s+in\\s+dich)|hdl|hdal|hd(?:g+|sm|m)dl|ild'),
+    LOVE_RX('lieb(?:e)?\\s+(?:dich|di)\\s+(?:\\p{L}+\\s+)?nicht|hab(?:e)?\\s+(?:dich|di)\\s+(?:\\p{L}+\\s+)?nicht\\s+(?:mehr\\s+)?lieb|(?:nicht|nie)\\s+(?:mehr\\s+)?(?:in\\s+dich\\s+)?verliebt|nicht\\s+(?:mehr\\s+)?(?:lieb(?:e)?)\\s+dich'), 'lat'],
+  ['it', LOVE_RX("ti\\s+amo|t'amo|tiamo|t\\s+amo|ti\\s+voglio\\s+(?:tanto\\s+|così\\s+|cosi\\s+|troppo\\s+|un\\s+mondo\\s+di\\s+)?(?:bene|bn)|ti\\s+adoro|t'adoro|tvb+|tvt+b|tvukdb|" +
+    "sono\\s+(?:così\\s+|cosi\\s+)?innamorat[oa]\\s+di\\s+te"),
+    LOVE_RX("non\\s+(?:ti\\s+amo|t'amo|tiamo|ti\\s+voglio\\s+(?:più\\s+|piu\\s+)?bene|ti\\s+adoro|sono\\s+(?:più\\s+|piu\\s+)?innamorat[oa]\\s+di\\s+te)"), 'lat'],
+  ['es', LOVE_RX('te\\s+(?:quiero|kiero|amo|adoro)|t\\s+amo|tq+m+|tkm+|estoy\\s+enamorad[oa]\\s+de\\s+ti'),
+    LOVE_RX('(?:no|ya\\s+no)\\s+te\\s+(?:quiero|kiero|amo|adoro)'), 'lat'],
+  ['pt', LOVE_RX('eu\\s+te\\s+amo|amo\\s+(?:você|voce|vc)|te\\s+amo\\s+muito|tbm\\s+te\\s+amo'),
+    LOVE_RX('(?:não|nao)\\s+te\\s+amo'), 'lat'],
+  ['fr', LOVE_RX("je\\s*t'?aime|j'?\\s*t'?aime|jtm|jtd|je\\s+t'?adore|t'aime\\s+fort|je\\s+te\\s+kiffe|jte\\s+kiffe|je\\s+t'?kiffe|je\\s+suis\\s+amoureu(?:x|se)\\s+de\\s+toi"),
+    LOVE_RX("je\\s+(?:ne\\s+)?t'?aime\\s+(?:pas|plus)|je\\s+ne\\s+t'?aime|t'aime\\s+pas"), 'lat'],
+  ['tr', LOVE_RX('seni\\s+(?:çok\\s+|cok\\s+)*(?:seviyorum|seviyom|seviyorm|sevyorum|seviorum|sewiyorum|seviyrm)|(?:seviyorum|seviyom|seviyorm)\\s+seni|sni\\s+svyrm|svyrm|' +
+    'sana\\s+a[şs][ıi][ğg][ıi]m|a[şs][ıi][ğg][ıi]m\\s+sana'),
+    LOVE_RX('(?:seni\\s+)?(?:sevmiyorum|sevmiyom)|artık\\s+sevmiyorum'), 'lat'],
 ];
-// «Голое» признание без «тебя» в других языках: «men ham sevaman», «juda sevaman ❤️», «мен ҳам севаман».
-const LOVE_SOLO = new Set(words('sevaman севаман seviyorum'));
-const LOVE_SOLO_FREE = new Set(words(`men ham xam juda qattiq ko'p kop seni sizni sevaman cheksiz jonim azizim
-  мен ҳам хам жуда қаттиқ кўп сени сизни севаман чексиз жоним азизим ben de seni çok cok seviyorum`));
+// Сокращения-признания, которые засчитываются, только если ими написано всё сообщение (иначе это обычные буквы и числа).
+// «ta» (британское «спасибо»), «tq» (малайское «спасибо»), «ss» здесь нет: слишком часто значат другое.
+const LOVE_ABBR_SOLO = new Set(words('143 ly lu ily2 tat sçs scs jtm'));
+const LOVE_ABBR_LANG = { tat: 'it', 'sçs': 'tr', scs: 'tr', jtm: 'fr' };
 
 const HEARTS = new Set([...'❤💕💖💗💓💞💘💝💙💜🧡💛💚🤍🖤🤎♥💌💟😍🥰😘😻💋']);
 const LAUGH_EMOJI = new Set([...'😂🤣😹😆']);
