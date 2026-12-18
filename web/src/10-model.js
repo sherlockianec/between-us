@@ -30,7 +30,7 @@ function buildModel(R, cfg = {}) {
     pidx: Object.fromEntries(people.map((s, i) => [s, i])),
     fp: fingerprints(R, cfg.lemma), sync: synchrony(R, cfg.lemma), couple: coupleLanguage(R, cfg.lemma),
     evo: evolution(R, 'month'), topics: topicsSummary(R), emo: emotionPalette(R), tl: timeline(R), scale: scale(R),
-    cmp: comparePeriods(R), metrics, mem: memories(R, { hidden: cfg.hidden, today: cfg.today }),
+    cmp: comparePeriods(R), metrics, mem: memories(R, { hidden: cfg.hidden, today: cfg.today }), lang: languageSummary(R),
     words: null,
   };
   const wv = Object.fromEntries(people.map(s => [s, wordView(R.wordsBy[s], cfg.lemma)]));
@@ -52,6 +52,11 @@ function modelJSON(M) {
     months: M.evo.map(e => ({ month: e.label, days: e.days, partial: e.partial, totals: e.total, perDay: e.perDay })),
     topWords: M.words.total.most(50), phrases: R.phrases.slice(0, 30), topics: M.topics.rows.map(r => ({ topic: r.k, messages: r.n })),
     emotions: M.emo.rows.map(r => ({ emotion: r.k, markers: r.n, share: r.share })), scale: M.scale.rows.map(r => ({ label: r.label, value: r.v, formula: r.formula })),
+    languages: M.lang && {
+      share: M.lang.rows.map(r => ({ language: r.l, name: langName(r.l), messages: r.n, share: r.share })), undetermined: M.lang.und, mixedMessages: M.lang.mixed,
+      byPerson: M.people.map(s => ({ name: nm(s), languages: M.lang.per[s].rows.map(r => ({ language: r.l, messages: r.n, share: r.share })), switches: M.lang.per[s].switches, echo: M.lang.per[s].echo })),
+      love: M.lang.love.map(r => ({ language: r.l, confessions: r.n })),
+    },
     synchrony: M.sync, customMetrics: M.metrics.map(m => ({ name: m.def.name, total: m.total, per: Object.fromEntries(Object.entries(m.vals).map(([s, v]) => [nm(s), v])) })),
     note: 'Только агрегаты. Текст переписки не включён.',
   };

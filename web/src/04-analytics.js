@@ -41,8 +41,9 @@ function classifyLove(text) {
   const low = norm(text);
   let love = 0, amb = 0, neg = 0, other = 0;
   // langs: язык → сколько признаний; forms: как именно написано («seni juda sevaman», «ti amo»)
+  // forms: [[язык, как написано], …]
   let langs = null, forms = null;
-  const hit = (lang, form, n = 1) => { (langs ||= {})[lang] = (langs[lang] || 0) + n; if (form) (forms ||= []).push(form.trim().replace(/\s+/g, ' ')); };
+  const hit = (lang, form, n = 1) => { (langs ||= {})[lang] = (langs[lang] || 0) + n; if (form) (forms ||= []).push([lang, form.trim().replace(/\s+/g, ' ')]); };
   // сначала — какие правила вообще могут сработать в этом сообщении (обычно ни одно)
   // «люблююю», «sevamaaan», «ti amooo» → обычная форма (3+ одинаковых буквы сжимаются)
   const sq = squeeze(low), lat = HAS_LAT.test(sq), cyr = HAS_CYR.test(sq);
@@ -170,12 +171,17 @@ async function analyze(msgs, names, opt, onProgress) {
   const heat = Array.from({ length: 7 }, () => Array(24).fill(0));
   const months = new Map();
   const loveSamples = { love: [], ambiguous: [], negated: [], other: [] };
+  // ── языки ──
+  const LG = { by: per(() => new Counter()), words: per(() => new Counter()), und: new Counter(), mixed: new Counter(), switches: new Counter(),
+    echo: per(() => [0, 0]), pairs: new Counter(), hours: {}, apos: per(() => new Counter()), love: per(() => new Counter()), loveForms: new Counter() };
+  const lastLang = {};
+  let prevLang = null;
   const firsts = {};
   let longestLaugh = ['', null, null], longestMsg = null;
   const monthOf = mk => {
     let M = months.get(mk);
     if (!M) {
-      M = { cnt: new Counter(), words: new Counter(), love: new Counter(), laugh: new Counter(), q: new Counter(), cute: new Counter(), media: new Counter(), voice: new Counter(), night: new Counter(), emoji: new Counter(), wordsC: new Counter(), topics: new Counter(), emos: new Counter(), days: new Set() };
+      M = { cnt: new Counter(), words: new Counter(), lang: new Counter(), love: new Counter(), laugh: new Counter(), q: new Counter(), cute: new Counter(), media: new Counter(), voice: new Counter(), night: new Counter(), emoji: new Counter(), wordsC: new Counter(), topics: new Counter(), emos: new Counter(), days: new Set() };
       months.set(mk, M);
     }
     return M;
@@ -211,7 +217,23 @@ async function analyze(msgs, names, opt, onProgress) {
     P.text_msgs += 1; lenBy[sid].push(m.toks.length);
     const low = norm(text), toks = m.toks;
 
+    // Язык сообщения
+    const LD = langOf(m), lg = LD.lang;
+    if (lg === 'und') LG.und.inc(sid);
+    else {
+      LG.by[sid].inc(lg); LG.words[sid].inc(lg, toks.length); M.lang.inc(lg);
+      (LG.hours[lg] ||= Array(24).fill(0))[h] += 1;
+      if (LD.langs.length > 1) { LG.mixed.inc(sid); LG.pairs.inc(LD.langs.slice(0, 2).sort().join('+')); }
+      if (lastLang[sid] && lastLang[sid] !== lg) LG.switches.inc(sid);
+      lastLang[sid] = lg;
+      // эхо: отвечаешь ли ты на языке собеседника (его последнее сообщение — не раньше 6 часов назад)
+      if (prevLang && prevLang.sid !== sid && prevLang.cv === m.cv && m.t - prevLang.t <= 6 * HOUR) { const E = LG.echo[sid]; E[1] += 1; if (prevLang.lang === lg) E[0] += 1; }
+      prevLang = { sid, lang: lg, t: m.t, cv: m.cv };
+      if (lg === 'uz-latn' || LD.langs.includes('uz-latn')) { const a = aposStyle(text, toks); if (a) LG.apos[sid].inc(a); }
+    }
     const L = classifyLove(text);
+    if (L.langs) for (const l in L.langs) LG.love[sid].inc(l, L.langs[l]);
+    if (L.forms) for (const [l, f] of L.forms) LG.loveForms.inc(l + '\t' + f);
     if (L.kind) {
       P['love_' + L.kind] += 1;
       if (loveSamples[L.kind].length < 400) loveSamples[L.kind].push(k);
@@ -407,7 +429,7 @@ async function analyze(msgs, names, opt, onProgress) {
     phrases: topPh, phraseBy, repeatMsgs, questionMsgs, hours, heat, months, weekday, loveDays, firstLove, loveSamples, firsts,
     longestLaugh, longestMsg, grammar, byDay, firstCnt, winCnt, silent, bestStreak: [bestStreak, bestRange],
     longestGap, replyTimes, convStart, convs, biggestConv, turnLen, calls, common, greetBy, agreeBy, openerBy, punct,
-    topicBy, emoBy, laughBy, lenBy, real, OTHER, group: people.length > 2,
+    topicBy, emoBy, laughBy, lenBy, real, OTHER, group: people.length > 2, lang: LG,
     total: real.length, totalFwd: fwd.length, firstMsg: real[0], lastMsg: real[real.length - 1], daysTotal: byDay.size,
   };
 }

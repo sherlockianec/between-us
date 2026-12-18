@@ -284,3 +284,8 @@
 .fr .yy span{font-size:24px;opacity:.7}
 .fr .yy .ar{font-family:"Unbounded","Inter Tight",sans-serif;font-size:80px;color:var(--hl,currentColor)}
 .fr .chips.mut span{opacity:.55;text-decoration:line-through;text-decoration-thickness:3px}
+/* языки: строка «человек — полоса долей языков» */
+.fr .lgp{display:grid;grid-template-columns:auto minmax(0,9em) 1fr;align-items:center;gap:14px;margin:0 0 16px;font-size:36px;font-weight:600;letter-spacing:-.02em}
+.fr .lgp .ln{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fr .lgp .sp{height:78px}
+.fr .lgp .sp b{font-size:24px}

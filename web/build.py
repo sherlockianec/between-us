@@ -54,6 +54,9 @@ def main():
     report = WEB / "src" / "24-report.js"
     app = "\n;\n".join(f"// ── {p.name} ──\n" + p.read_text(encoding="utf-8") for p in src if p != report)
     words = [w.strip() for w in read("data/ru_freq.txt").splitlines() if w.strip()]
+    # Частотные списки других языков (для определения языка и «языка пары»): {код: "слово\nслово…"}
+    freq = {p.stem: "\n".join(w.strip() for w in p.read_text(encoding="utf-8").splitlines() if w.strip())
+            for p in sorted((WEB / "data" / "freq").glob("*.txt"))}
     parts = {
         "FONT_CSS": "".join(font_face(*f) for f in FONTS),
         "CSS": read("style.css"),
@@ -62,6 +65,7 @@ def main():
         "VENDOR": read("vendor/html-to-image.js"),
         "REPORT": report.read_text(encoding="utf-8"),
         "RU_FREQ": json.dumps("\n".join(words), ensure_ascii=False),
+        "FREQ": json.dumps(freq, ensure_ascii=False),
         "APP": app,
     }
     html = read("template.html")

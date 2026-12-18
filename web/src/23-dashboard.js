@@ -205,7 +205,27 @@ ${vsTable([
     ['«обнимаю»', by(s => S.ritualBy[s].g('обнимаю')), fmt, true],
     ['«скучаю»', by(s => S.ritualBy[s].g('скучаю')), fmt, true],
   ])}
-<p class="note">${flTxt} Признание — «люблю/обожаю тебя», «я тебя люблю», «люблю!» без другого объекта, «влюблена в тебя», «love you», «ily». Одно сообщение = одно признание. Неоднозначные, «не люблю» и «люблю пиццу» показаны отдельно и в итог не входят. Сердечек: ${fmt(hearts)}.</p>`);
+<p class="note">${flTxt} Признание — «люблю/обожаю тебя», «я тебя люблю», «люблю!» без другого объекта, «влюблена в тебя», «love you», «ily», «seni sevaman», «ich liebe dich», «ti amo» и ещё десяток языков, в том числе с ошибками и латиницей («yaxshi koraman», «я тя лю», «ya tebya lyublyu»). Одно сообщение = одно признание. Неоднозначные, «не люблю» и «люблю пиццу» показаны отдельно и в итог не входят. Сердечек: ${fmt(hearts)}.</p>`);
+
+  // 7б. языки — только в многоязычной переписке (в русской карточки нет)
+  const LS = languageSummary(S);
+  if (LS && LS.multi) {
+    const ln = l => esc(langName(l)), p100 = v => `${Math.round(v * 100)}%`;
+    const loveAll = LS.love.reduce((a, r) => a + r.n, 0);
+    card(`<p class="kicker">языки</p>${big(LS.sig.length, `${plural(LS.sig.length, ['язык', 'языка', 'языков'])}<br>в переписке`)}
+<div class="split">${LS.rows.slice(0, 8).map(r => `<span style="--c:${langCol(r.l)};flex:${r.n}" data-tip="${ln(r.l)}: ${fmt(r.n)} · ${p100(r.share)}"></span>`).join('')}</div>
+${legend(LS.rows.slice(0, 8).map(r => ['', `--c:${langCol(r.l)}`, `${ln(r.l)} — ${fmt(r.n)} (${p100(r.share)})`]))}
+${vsTable([
+    ['сообщений с определённым языком', by(s => LS.per[s].known), fmt, null],
+    ['языков (от 20 сообщений и 3%)', by(s => LS.per[s].nLangs), fmt, true],
+    ['на двух языках сразу', by(s => LS.per[s].mixed), fmt, null],
+    ['переключений языка', by(s => LS.per[s].switches), fmt, null],
+    ['ответов на языке собеседника, %', by(s => (LS.per[s].echo == null ? null : Math.round(LS.per[s].echo * 100))), v => v + '%', true],
+  ])}
+<p class="note">${people.map(s => `${esc(nm(s))}: ${LS.per[s].rows.slice(0, 3).map(r => `${ln(r.l)} ${p100(r.share)}`).join(', ') || '—'}`).join('. ')}.
+${LS.love.length >= 2 ? ` Признания по языкам: ${LS.love.slice(0, 6).map(r => `${esc(loveLangName(r.l))} — ${fmt(r.n)}`).join(', ')} (всего ${fmt(loveAll)}).` : ''}
+Язык сообщения определяется по словам из частотных словарей, буквам (ў ҳ, ä ß, ñ, ı…) и окончаниям. ${fmt(LS.und)} ${plural(LS.und, ['сообщение', 'сообщения', 'сообщений'])} без явного языка («ок», смех, эмодзи) в доли не входят.</p>`, true);
+  }
 
   // 8. милые слова
   const cuteTot = new Counter(), cutePP = {};
@@ -221,7 +241,7 @@ ${wordList(cuteTot.most(), cutePP, 10)}
   card(`<p class="kicker">ахахах</p>${big(fmt(lt), 'раз<br>смеялись')}
 ${splitBar(by(s => P[s].laugh_msgs))}
 ${legendP(s => `${fmt(P[s].laugh_msgs)} — ${esc(nm(s))} (${Math.round(P[s].laugh_msgs / Math.max(P[s].msgs, 1) * 100)}% сообщений)`)}
-<p class="note">Считаются «ахах», «хаха», «хехе», «пхах», «лол», «ору», «ржу» и 😂🤣.
+<p class="note">Считаются «ахах», «хаха», «хехе», «пхах», «лол», «ору», «ржу», «haha», «xaxa», «jajaja», «lmao», «kkkk» и 😂🤣.
 ${ll[1] ? `Самый длинный смех: «${esc(ll[0])}» (${ll[0].length} букв) — ${esc(nm(ll[1]))}, ${fdate(Math.floor(ll[2] / DAY))}.` : ''}
 Скобочек «)» — ${fmt(sum(s => P[s].smiles))}, грустных «((» — ${fmt(sum(s => P[s].sad))}.</p>`);
 

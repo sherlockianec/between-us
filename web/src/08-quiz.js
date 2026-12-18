@@ -87,6 +87,21 @@ function generateQuiz(R, opt = {}) {
   }
   if (R.phrases.length >= 4) add('words', { type: 'choice', q: 'Какая фраза звучала у вас чаще всего?', ...choiceOptions(r, R.phrases[0][0], R.phrases.slice(1, 12).map(x => x[0]), level), explain: `«${R.phrases[0][0]}» — ${fmt(R.phrases[0][1])} ${plural(R.phrases[0][1], TIMES)}.` });
 
+  // Языки — только в многоязычной переписке: в русской этих вопросов нет, и порядок прежних вопросов не меняется.
+  const LS = R.lang && languageSummary(R);
+  if (LS && LS.multi) {
+    const langNames = LANG_LIST.map(langName);
+    add('words', { type: 'choice', q: 'На каком языке вы переписываетесь чаще всего?', ...choiceOptions(r, langName(LS.rows[0].l), langNames, level), explain: LS.rows.slice(0, 4).map(x => `${langName(x.l)}: ${pct(x.share * 100)}`).join(' · ') });
+    if (people.length >= 2 && LS.switches >= 10) {
+      const sw = leaderOf(Object.fromEntries(people.map(s => [s, LS.per[s].switches])));
+      if (sw.sid) add('words', { type: 'choice', q: 'Кто чаще переключается с языка на язык?', ...choiceOptions(r, nm(sw.sid), people.map(nm), level), explain: people.map(s => `${nm(s)}: ${fmt(LS.per[s].switches)}`).join(' · ') });
+    }
+    for (const s of people) {
+      const lv = LS.per[s].love.most();
+      if (lv.length >= 2 && lv[0][1] >= 3) add('words', { type: 'choice', q: `На каком языке ${nm(s)} чаще говорит «люблю»?`, ...choiceOptions(r, loveLangName(lv[0][0]), [...lv.slice(1).map(x => loveLangName(x[0])), ...langNames], level), explain: lv.slice(0, 4).map(([l, n]) => `${loveLangName(l)}: ${fmt(n)}`).join(' · ') });
+    }
+  }
+
   let pool;
   if (mode === 'mixed') {
     pool = [];

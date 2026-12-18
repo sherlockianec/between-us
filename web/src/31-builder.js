@@ -15,6 +15,8 @@ const PRESETS = {
   bff: { name: 'Лучшие моменты дружбы', ids: ['cover', 'hist-first', 'fr-memory', 'fr-otd', 'fr-plans', 'fr-support', 'laugh', 'memory', 'final'] },
   squad: { name: 'Squad Wrapped', chapters: true, rel: 'squad', ids: ['cover', 'intro', 'total', 'sq-size', 'sq-share', 'sq-starters', 'sq-night', 'sq-media', 'sq-replies', 'sq-reacts', 'sq-galaxy', 'sq-pairs', 'sq-laugh', 'peak-hour', 'nom-board', 'nom', 'yoy-main', 'final'] },
   awards: { name: 'Церемония номинаций', chapters: false, ids: ['cover', 'nom-board', 'nom', 'final'] },
+  // многоязычная пара: кадры, которых нет в сохранённых колодах, иначе не попадут в отчёт
+  polyglot: { name: 'Языки пары', chapters: false, ids: ['cover', 'total', 'lang-share', 'lang-who', 'lang-mix', 'lang-switch', 'lang-echo', 'lang-love', 'lang-love-forms', 'love-total', 'cute-word', 'lang-months', 'lang-hours', 'lang-uz-script', 'lang-apos', 'rituals', 'final'] },
   galaxy: { name: 'Галактика друзей', ids: ['cover', 'sq-size', 'sq-galaxy', 'sq-pairs', 'sq-replies', 'sq-reacts', 'final'] },
   family: { name: 'Family Wrapped', chapters: true, rel: 'family', ids: ['cover', 'intro', 'total', 'days', 'fam-roles', 'fam-care', 'fam-greet', 'fam-calls', 'fr-support', 'hist-span', 'hist-years', 'memory', 'yoy-main', 'final'] },
   universe: { name: 'Social Universe', chapters: true, ids: ['cover', 'uni-size', 'uni-top', 'uni-circle', 'uni-new', 'uni-balance', 'uni-plats', 'uni-longest', 'uni-groups', 'plat-move', 'hist-years', 'yoy-main', 'final'] },

@@ -132,7 +132,7 @@ test('признания с ошибками и в разговорном нап
 test('признание помнит язык и форму', () => {
   const r = L.classifyLove('Seni juda sevaman! I love you. Ti amo');
   assert.deepEqual({ ...r.langs }, { uz: 1, en: 1, it: 1 });
-  assert.deepEqual([...r.forms].sort(), ['i love you', 'seni juda sevaman', 'ti amo']);
+  assert.deepEqual([...r.forms.map(x => x.join(':')).sort()], ['en:i love you', 'it:ti amo', 'uz:seni juda sevaman']);
   assert.deepEqual({ ...L.classifyLove('Я тебя люблю').langs }, { ru: 1 });
 });
 
@@ -160,4 +160,51 @@ test('ритуалы в разговорном написании', async () => 
   assert.equal(a.get('доброе утро'), 1); assert.equal(a.get('скучаю'), 2); assert.equal(a.get('прости'), 1); assert.equal(a.get('спасибо'), 1);
   assert.equal(b.get('доброе утро'), 1); assert.equal(b.get('спокойной ночи'), 1); assert.equal(b.get('спасибо'), 1);
   assert.equal(b.get('целую'), 1); assert.equal(b.get('обнимаю'), 1);
+});
+
+test('определение языка сообщения', () => {
+  const cases = {
+    'Привет, как дела?': 'ru', 'Salom, qalaysan?': 'uz-latn', 'yoq men uydaman': 'uz-latn', 'Салом, қалайсан?': 'uz-cyrl', 'салом калайсан': 'uz-cyrl',
+    'How are you?': 'en', 'Wie geht es dir?': 'de', 'Come stai?': 'it', '¿Dónde estás?': 'es', 'Je ne sais pas': 'fr', 'Tudo bem?': 'pt',
+    'Nasılsın?': 'tr', 'Сен қайдасың?': 'kk', 'privet kak dela': 'ru-latn', 'ok': 'und', 'ахахах': 'und', '😂😂': 'und',
+  };
+  for (const [t, l] of Object.entries(cases)) assert.equal(L.detectLang(L.tokens(t).map(L.squeeze)).lang, l, t);
+  assert.deepEqual([...L.detectLang(L.tokens('jonim, i love you')).langs].sort(), ['en', 'uz-latn']);
+  assert.deepEqual([...L.detectLang(L.tokens('Ich liebe dich, jonim')).langs].sort(), ['de', 'uz-latn']);
+  // как написан узбекский oʻ
+  assert.equal(L.aposStyle('Bugun kino koʻramizmi?', []), 'ʻ');
+  assert.equal(L.aposStyle("yo'q", []), "'");
+  assert.equal(L.aposStyle('yoq men uydaman', ['yoq', 'men', 'uydaman']), 'none');
+});
+
+test('языки переписки: доли, переключения, эхо, язык признаний; в русской переписке главы нет', async () => {
+  const L25 = require('./load.js')('25');
+  const ms = [];
+  const day = d => `2026-03-${String(d).padStart(2, '0')}T12:00:00`;
+  for (let d = 1; d <= 28; d++) {
+    ms.push(msg('A', 'Salom jonim, qalaysan? bugun ishda charchadim', day(d)), msg('B', 'Mir geht es gut, ich bin zu Hause', day(d)),
+      msg('A', 'seni juda sevaman', day(d)), msg('B', 'Ich liebe dich auch', day(d)), msg('A', 'Wie war dein Tag?', day(d)), msg('B', 'хорошо, rahmat', day(d)));
+  }
+  const { msgs, names } = await L25.parseMessages({ name: 'Тест', type: 'personal_chat', id: 1, messages: ms }, { dayStart: 5 });
+  const R = await L25.analyze(msgs, names, { period: 'all' });
+  const M = L25.buildModel(R, {});
+  const G = M.lang, sid = n => R.people.find(s => R.names[s] === n);
+  assert.ok(G.multi);
+  assert.deepEqual(new Set(G.sig.map(r => r.l)), new Set(['uz-latn', 'de', 'ru']));
+  assert.equal(G.per[sid('A')].main, 'uz-latn');
+  assert.equal(G.per[sid('B')].main, 'de');
+  assert.equal(G.mixed, 28); // «хорошо, rahmat»
+  assert.ok(G.per[sid('A')].switches > 0);
+  assert.deepEqual(Object.fromEntries(G.love.map(r => [r.l, r.n])), { uz: 28, de: 28 });
+  const on = L25.FRAMES.filter(f => f.ch === 'lang' && f.when(M)).map(f => f.id);
+  for (const id of ['lang-share', 'lang-who', 'lang-mix', 'lang-switch', 'lang-love']) assert.ok(on.includes(id), id);
+  assert.ok(L25.modelJSON(M).languages.share.length >= 3);
+  // русская демо-переписка: один язык, глава не показывается
+  const c = L25.makeDemoChat({ seed: 3 });
+  const p = await L25.parseMessages(c, { dayStart: 5 });
+  const R2 = await L25.analyze(p.msgs, p.names, { period: 'all' });
+  const M2 = L25.buildModel(R2, {});
+  assert.equal(M2.lang.multi, false);
+  assert.equal(M2.lang.main, 'ru');
+  assert.equal(L25.FRAMES.filter(f => f.ch === 'lang' && f.when(M2)).length, 0);
 });

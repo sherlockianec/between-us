@@ -50,6 +50,9 @@ const NOMS = [
   ['comeback', 'Возвращение года', 'самая долгая пауза перед новым сообщением — и всё-таки вернулся', (p, x) => x.back.g(p.sid), v => fmtDur(v * 86400)],
   ['loyal', 'Постоянство', 'самый ровный: больше всех месяцев с сообщениями', (p, x) => x.monthsActive.g(p.sid), v => fmt(v) + ' мес.'],
   ['multi', 'Многостаночник', 'пишет на большем числе платформ', (p, x) => x.platsBy.has(p.sid) ? x.platsBy.get(p.sid).size : 0, v => fmt(v) + ' платформ', null, 2],
+  // языки — только если в переписке хотя бы два заметных языка
+  ['polyglot', 'Полиглот', 'пишет на большем числе языков (от 20 сообщений и 3% своих сообщений на каждом)', (p, x) => x.nLangs.g(p.sid), v => fmt(v) + ' ' + plural(v, ['язык', 'языка', 'языков']), 'lang'],
+  ['switcher', 'Переключатель', 'чаще всех меняет язык от сообщения к сообщению', (p, x) => (x.lswitch.g(p.sid) >= 10 ? x.lswitch.g(p.sid) : 0), v => fmt(v) + ' переключений', 'lang'],
 ];
 
 function nominations(parsed, R, social, hidden = []) {
@@ -57,6 +60,7 @@ function nominations(parsed, R, social, hidden = []) {
   const C = () => new Counter();
   const x = { early: C(), weekend: C(), monday: C(), burst: C(), caps: C(), excl: C(), dots: C(), brk: C(), mem: C(), thanks: C(), sorry: C(), morning: C(), night: C(), edited: C(), vocab: C(), back: C(), monthsActive: C(), fast: new Map(), platsBy: new Map(), F: social.friend };
   const vocab = new Map(), months = new Map(), lastDay = new Map(), rt = new Map();
+  const langBy = new Map(), lastLg = new Map(), langTot = new Counter(); x.lswitch = C(); x.nLangs = C();
   let run = 0, prev = null;
   for (const m of msgs) {
     const s = m.sid, h = new Date(m.t).getUTCHours(), wd = dWeekday(m.day), tx = m.text;
@@ -78,10 +82,18 @@ function nominations(parsed, R, social, hidden = []) {
     if (lastDay.has(s)) { const g = m.day - lastDay.get(s); if (g > x.back.g(s)) x.back.set(s, g); } lastDay.set(s, m.day);
     if (prev && prev.cv === m.cv && prev.sid !== s && m.t - prev.t <= 6 * HOUR) { if (!rt.has(s)) rt.set(s, []); rt.get(s).push((m.t - prev.t) / 1000); }
     if (!x.platsBy.has(s)) x.platsBy.set(s, new Set()); x.platsBy.get(s).add(m.plat);
+    const lg = langOf(m).lang;
+    if (lg !== 'und') {
+      if (!langBy.has(s)) langBy.set(s, new Counter()); langBy.get(s).inc(lg); langTot.inc(lg);
+      if (lastLg.has(s) && lastLg.get(s) !== lg) x.lswitch.inc(s); lastLg.set(s, lg);
+    }
     prev = m;
   }
   vocab.forEach((v, s) => x.vocab.set(s, v.size)); months.forEach((v, s) => x.monthsActive.set(s, v.size));
   rt.forEach((a, s) => { if (a.length >= 20) x.fast.set(s, median(a)); });
+  const lt = langTot.total();
+  x.multiLang = langTot.most().filter(([, n]) => n >= 20 && n / lt >= 0.03).length >= 2;
+  langBy.forEach((c, s) => { const k = c.total(); x.nLangs.set(s, c.most().filter(([, n]) => n >= 20 && n / k >= 0.03).length); });
   x.back.forEach((v, s) => { if (v < 30) x.back.set(s, 0); });
   const list = social.group.list.filter(p => p.sid !== 'unknown' && p.sid !== '__svc');
   const out = [];
@@ -90,6 +102,7 @@ function nominations(parsed, R, social, hidden = []) {
     if (need === 'reply' && !social.inter.has.reply) continue;
     if (need === 'react' && !social.inter.has.react) continue;
     if (id === 'multi' && !social.multiPlat) continue;
+    if (need === 'lang' && !x.multiLang) continue;
     const L = leaders(list, p => f(p, x) || 0, 1e-9);
     if (!L.who.length || L.who.length === list.length && list.length > 1) continue; // у всех поровну — не номинация
     if (L.who.length > 3) continue;

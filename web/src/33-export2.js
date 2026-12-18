@@ -3,7 +3,7 @@
 // и чувствительные темы — во всех форматах, включая JSON и CSV.
 
 const SENSITIVE_TOPICS = new Set(['Здоровье', 'Финансы', 'Отношения', 'Семья']);
-const SAFE_HIDE_FRAMES = new Set(['fr-nick', 'fr-nick-who', 'fr-nick-new', 'fr-nick-gone', 'fam-roles', 'hist-first', 'fr-otd', 'fr-memory', 'cute-word', 'cute-who', 'tender-words', 'yoy-words']);
+const SAFE_HIDE_FRAMES = new Set(['fr-nick', 'fr-nick-who', 'fr-nick-new', 'fr-nick-gone', 'fam-roles', 'hist-first', 'fr-otd', 'fr-memory', 'cute-word', 'cute-who', 'tender-words', 'yoy-words', 'lang-love-forms']);
 
 // Обезличенная модель для публикации: те же расчёты, другие подписи
 function safeModel(M) {
